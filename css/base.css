@@ -1,0 +1,328 @@
+/* ==========================================================================
+   VoxFlow Base Styles & Mobile-First Android App Shell
+   ========================================================================== */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg-canvas);
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--ink-primary);
+  background: var(--bg-canvas);
+  min-height: 100dvh;
+  overflow: hidden;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button, input, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+input, textarea {
+  background: none;
+  border: none;
+  outline: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Scrollbar subtlety */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 99px;
+}
+
+/* Mobile-First Android Shell + Editorial Desktop Showcase */
+.stage-wrapper {
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-canvas);
+  position: relative;
+}
+
+.android-shell {
+  width: 100%;
+  height: 100dvh;
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Desktop Studio Showcase Context (hidden on mobile screens) */
+.desktop-studio-chrome {
+  display: none;
+}
+
+@media (min-width: 540px) {
+  .stage-wrapper {
+    background: var(--stage-bg);
+    padding: 20px 24px;
+    gap: 36px;
+  }
+
+  .android-shell {
+    width: 100%;
+    max-width: var(--phone-max-width);
+    height: min(880px, calc(100dvh - 40px));
+    border-radius: 40px;
+    border: 1px solid var(--border-strong);
+    box-shadow:
+      0 30px 70px rgba(20, 20, 18, 0.16),
+      0 8px 24px rgba(20, 20, 18, 0.08),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    transform: translateZ(0);
+  }
+
+  .desktop-studio-chrome {
+    display: flex;
+    flex-direction: column;
+    max-width: 300px;
+    gap: 16px;
+    color: var(--ink-primary);
+  }
+}
+
+@media (min-width: 540px) and (max-width: 880px) {
+  .desktop-studio-chrome {
+    display: none;
+  }
+}
+
+/* Typography Helpers */
+.font-display, .font-serif {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* App Viewport Content Area */
+.app-topbar {
+  height: calc(var(--topbar-height) + var(--safe-top));
+  padding: var(--safe-top) 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border-hairline);
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.app-viewport {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  padding: 16px 18px calc(var(--bottomnav-height) + 84px + var(--safe-bottom));
+  position: relative;
+}
+
+.tab-panel {
+  display: none;
+  animation: panelEnter 0.28s var(--ease-spring) both;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+@keyframes panelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Bottom Navigation Bar (5 Android Wispr Flow Tabs) */
+.bottom-nav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--bottomnav-height) + var(--safe-bottom));
+  padding: 6px 8px calc(8px + var(--safe-bottom));
+  background: var(--bg-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border-hairline);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  z-index: 30;
+}
+
+[data-theme="dark"] .bottom-nav {
+  background: var(--bg-glass);
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+  transition: color 0.18s ease, transform 0.18s var(--ease-spring);
+  position: relative;
+}
+
+.nav-item:active {
+  transform: scale(0.93);
+}
+
+.nav-item.active {
+  color: var(--accent-teal);
+}
+
+.nav-item .nav-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  transition: background-color 0.22s var(--ease-spring);
+}
+
+.nav-item.active .nav-pill {
+  background: var(--accent-teal-soft);
+}
+
+.nav-item svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.9;
+}
+
+.nav-item span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Mini-Capsule Fallback Mode (when Document PiP isn't supported) */
+.mini-capsule-bar {
+  display: none;
+}
+
+body.mini-capsule-mode .stage-wrapper {
+  align-items: flex-end;
+  padding-bottom: calc(20px + var(--safe-bottom));
+}
+
+body.mini-capsule-mode .android-shell {
+  height: auto !important;
+  min-height: 210px;
+  max-width: 390px;
+  border-radius: 30px;
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  overflow: visible;
+}
+
+body.mini-capsule-mode .app-topbar,
+body.mini-capsule-mode .app-viewport,
+body.mini-capsule-mode .bottom-nav {
+  display: none !important;
+}
+
+body.mini-capsule-mode .mini-capsule-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+body.mini-capsule-mode .flow-bubble-layer {
+  position: relative;
+  min-height: 156px;
+  overflow: visible;
+}
+
+body.mini-capsule-mode .flow-bubble-anchor {
+  left: 50% !important;
+  top: auto !important;
+  bottom: 16px !important;
+  transform: translateX(-50%);
+}

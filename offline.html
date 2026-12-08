@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF8F5">
+  <title>VoxFlow — Offline</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #FAF8F5;
+      --ink: #141418;
+      --muted: #56545D;
+      --accent: #034F46;
+      --card: rgba(255, 255, 255, 0.85);
+      --border: rgba(20, 20, 24, 0.1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0E0E11;
+        --ink: #F5F4F0;
+        --muted: #A9A8B2;
+        --accent: #21B8A6;
+        --card: rgba(24, 24, 30, 0.85);
+        --border: rgba(245, 244, 240, 0.12);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 24px;
+    }
+    .card {
+      max-width: 360px;
+      width: 100%;
+      background: var(--card);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.08);
+    }
+    .waves {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 44px;
+      margin-bottom: 20px;
+    }
+    .waves span {
+      width: 6px;
+      border-radius: 99px;
+      background: var(--accent);
+    }
+    .waves span:nth-child(1) { height: 16px; opacity: 0.55; }
+    .waves span:nth-child(2) { height: 30px; opacity: 0.85; }
+    .waves span:nth-child(3) { height: 42px; }
+    .waves span:nth-child(4) { height: 28px; opacity: 0.85; }
+    .waves span:nth-child(5) { height: 18px; opacity: 0.65; }
+    h1 {
+      font-family: 'Plus Jakarta Sans', Inter, sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 10px;
+    }
+    p {
+      color: var(--muted);
+      font-size: 14.5px;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+    button {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 999px;
+      border: none;
+      background: var(--accent);
+      color: #FAF8F5;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="waves" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <h1>You’re offline</h1>
+    <p>VoxFlow’s local dictionary, snippets, and recent transcripts remain saved on your device. Reconnect to sync across devices.</p>
+    <button onclick="window.location.reload()">Reconnect to VoxFlow</button>
+  </main>
+</body>
+</html>

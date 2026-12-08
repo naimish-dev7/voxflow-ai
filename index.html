@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF8F5" id="metaThemeColor">
+  <meta name="description" content="VoxFlow — Effortless AI voice dictation across every Android app. Replicating Wispr Flow's editorial UI, floating Flow Bubble, Dictionary, Snippets, Style, and Voice Notes.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="VoxFlow">
+
+  <title>VoxFlow — Voice in Motion</title>
+
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+
+  <!-- Editorial Typography: Plus Jakarta Sans + Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/bubble.css">
+</head>
+<body>
+  <div class="stage-wrapper">
+    <!-- Desktop Editorial Studio Info Panel (hidden on mobile screens) -->
+    <aside class="desktop-studio-chrome" aria-label="Desktop Preview Guide">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <span class="brand-name">VoxFlow</span>
+      </div>
+      <h2 class="editorial-title" style="font-size: 36px;">Voice in Motion, built for Android.</h2>
+      <p style="font-size: 14px; color: var(--ink-secondary); line-height: 1.55;">
+        Drag the floating <strong>Flow Bubble</strong> anywhere, tap or press-and-hold to dictate with live Web Audio waveform, test app-specific tone formatting inside the Sandbox, or open <strong>Settings</strong> to adjust the 4 discrete bubble sizes &amp; 5-second idle shrink.
+      </p>
+      <div class="card-muted" style="display:flex; flex-direction:column; gap:8px; font-size:12.5px;">
+        <div><strong>Tip:</strong> No mic nearby? Tap <em>Demo Voice</em> inside any sandbox or practice box to stream messy speech and watch AI polishing live.</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="desktopTrySandboxBtn">Open App Sandbox</button>
+        <button class="btn btn-secondary btn-sm" id="desktopToggleThemeBtn">Toggle Theme</button>
+      </div>
+    </aside>
+
+    <!-- Mobile-First Android Device Shell -->
+    <div class="android-shell" id="androidShell">
+      <!-- Global Ephemeral Toast -->
+      <div class="toast-banner" id="toastBanner" role="status" aria-live="polite">
+        <span class="toast-icon" id="toastIcon" aria-hidden="true"></span>
+        <span id="toastMessage"></span>
+        <button class="toast-action" id="toastActionBtn" hidden></button>
+      </div>
+
+      <!-- Top App Bar -->
+      <header class="app-topbar">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span class="brand-name">VoxFlow</span>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="plan-pill" id="planStatusPill" title="Account &amp; Sync">
+            <span class="sync-dot" id="syncDot"></span>
+            <span id="planPillText">Pro</span>
+          </button>
+          <button class="icon-btn" id="topbarFloatBtn" title="Float Pill (Picture-in-Picture)" aria-label="Float Pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect x="12" y="13" width="10" height="7" rx="2"/>
+            </svg>
+          </button>
+          <button class="icon-btn" id="themeToggleBtn" title="Switch Warm-Cream / Obsidian Dark theme" aria-label="Toggle theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+          </button>
+          <button class="icon-btn" id="openSettingsBtn" title="Settings" aria-label="Open Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mini-Capsule Fallback Header Bar -->
+      <div class="mini-capsule-bar" id="miniCapsuleBar">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div>
+            <div style="font-size:13.5px; font-weight:700; line-height:1.1;">VoxFlow Capsule</div>
+            <div style="font-size:11px; color:var(--ink-muted);" id="miniCapsuleMeta">Auto-copies to clipboard</div>
+          </div>
+        </div>
+        <button class="btn btn-soft btn-sm" id="expandFromCapsuleBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+          </svg>
+          <span>Expand</span>
+        </button>
+      </div>
+
+      <!-- Main Scrollable Tab Viewport -->
+      <main class="app-viewport" id="appViewport">
+        <section class="tab-panel active" id="tab-home" aria-label="Home"></section>
+        <section class="tab-panel" id="tab-dictionary" aria-label="Dictionary"></section>
+        <section class="tab-panel" id="tab-snippets" aria-label="Snippets"></section>
+        <section class="tab-panel" id="tab-style" aria-label="Style"></section>
+        <section class="tab-panel" id="tab-notes" aria-label="Notes"></section>
+        <footer class="footer-watermark">created by naimish</footer>
+      </main>
+
+      <!-- 5-Tab Wispr Flow Android Bottom Navigation -->
+      <nav class="bottom-nav" aria-label="Primary Navigation">
+        <button class="nav-item active" data-tab="home">
+          <div class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/>
+            </svg>
+          </div>
+          <span>Home</span>
+        </button>
+        <button class="nav-item" data-tab="dictionary">
+          <div class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              <path d="M8 7h8"/><path d="M8 11h6"/>
+            </svg>
+          </div>
+          <span>Dictionary</span>
+        </button>
+        <button class="nav-item" data-tab="snippets">
+          <div class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+          </div>
+          <span>Snippets</span>
+        </button>
+        <button class="nav-item" data-tab="style">
+          <div class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+            </svg>
+          </div>
+          <span>Style</span>
+        </button>
+        <button class="nav-item" data-tab="notes">
+          <div class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>
+            </svg>
+          </div>
+          <span>Notes</span>
+        </button>
+      </nav>
+
+      <!-- Android App Sandbox Simulator Overlay -->
+      <div class="sandbox-overlay" id="sandboxOverlay" aria-hidden="true"></div>
+
+      <!-- Persistent Bottom Sheet Container -->
+      <div class="sheet-backdrop" id="sheetBackdrop" aria-hidden="true">
+        <div class="bottom-sheet" id="bottomSheet" role="dialog" aria-modal="true">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <h2 class="sheet-title" id="sheetTitle">Sheet</h2>
+            <button class="icon-btn" id="closeSheetBtn" aria-label="Close">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+              </svg>
+            </button>
+          </div>
+          <div class="sheet-body" id="sheetBody"></div>
+        </div>
+      </div>
+
+      <!-- 4-Step Android Onboarding Flow Overlay -->
+      <div class="onboarding-overlay hidden" id="onboardingOverlay" aria-hidden="true"></div>
+
+      <!-- Floating Flow Bubble Layer (Sits cleanly above apps & sandbox) -->
+      <div class="flow-bubble-layer" id="flowBubbleLayer">
+        <div class="flow-bubble-anchor" id="flowBubbleAnchor">
+          <div class="flow-bubble-scaler" id="flowBubbleScaler">
+            <!-- Dark Live-Diff Card Above Floating Pill -->
+            <div class="bubble-live-caption" id="bubbleLiveCaption" data-phase="cleaning" aria-live="polite">
+              <div class="bubble-live-caption-meta">
+                <span class="cleaning-badge" id="bubbleCleaningBadge">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h.01"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/>
+                  </svg>
+                  <span>CLEANING IT UP</span>
+                </span>
+                <span class="caption-cleanup-stats" id="bubbleCaptionStats">Live diff</span>
+              </div>
+              <div class="bubble-live-text-body" id="bubbleLiveCaptionText">Listening…</div>
+            </div>
+
+            <!-- Interactive Floating Bubble -->
+            <div class="flow-bubble" id="flowBubble" data-state="idle" role="button" aria-label="Flow Dictation Bubble" tabindex="0">
+              <!-- Idle Waveform Glyph -->
+              <div class="bubble-idle-glyph" id="bubbleIdleGlyph" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+
+              <!-- Recording Controls -->
+              <button class="bubble-ctrl-btn bubble-ctrl-cancel" id="bubbleCancelBtn" hidden aria-label="Cancel dictation">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                  <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                </svg>
+              </button>
+
+              <div class="bubble-live-center" id="bubbleLiveCenter" hidden>
+                <div class="bubble-waveform" id="bubbleWaveform">
+                  <span class="wf-bar"></span>
+                  <span class="wf-bar"></span>
+                  <span class="wf-bar"></span>
+                  <span class="wf-bar"></span>
+                  <span class="wf-bar"></span>
+                  <span class="wf-bar"></span>
+                  <span class="wf-bar"></span>
+                </div>
+                <span class="bubble-timer" id="bubbleTimer">0:00</span>
+              </div>
+
+              <button class="bubble-ctrl-btn bubble-ctrl-done" id="bubbleDoneBtn" hidden aria-label="Finish and insert text">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+              </button>
+
+              <!-- Processing / AI Polishing State -->
+              <div class="bubble-processing-view" id="bubbleProcessingView" hidden>
+                <span class="processing-spinner"></span>
+                <span class="processing-label">Polishing…</span>
+              </div>
+
+              <!-- Repair Warning Icon -->
+              <div id="bubbleRepairIcon" hidden aria-label="Repair Flow Bubble">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+              </div>
+              <span class="bubble-repair-dot" id="bubbleRepairDot" hidden>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                  <line x1="12" y1="6" x2="12" y2="14"/><circle cx="12" cy="18" r="1" fill="currentColor"/>
+                </svg>
+              </span>
+            </div>
+
+            <span class="whisper-indicator" id="bubbleWhisperBadge" hidden>Whisper</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

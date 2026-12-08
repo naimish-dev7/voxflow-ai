@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="118" fill="#034F46"/>
+  <rect x="16" y="16" width="480" height="480" rx="106" stroke="#FFFFEB" stroke-opacity="0.14" stroke-width="4"/>
+  <!-- Organic Voice-in-Motion waveform bars -->
+  <rect x="112" y="218" width="32" height="76" rx="16" fill="#FFFFEB" fill-opacity="0.72"/>
+  <rect x="168" y="162" width="32" height="188" rx="16" fill="#FFFFEB"/>
+  <rect x="224" y="114" width="34" height="284" rx="17" fill="#FFFFEB"/>
+  <rect x="282" y="148" width="32" height="216" rx="16" fill="#FFFFEB"/>
+  <rect x="338" y="192" width="32" height="128" rx="16" fill="#FFFFEB" fill-opacity="0.88"/>
+  <circle cx="386" cy="142" r="18" fill="#8D7CE4"/>
+</svg>

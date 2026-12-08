@@ -1,0 +1,533 @@
+/* ==========================================================================
+   VoxFlow Signature 3-Part Floating Pill Dock & Dark Live-Diff Cleanup HUD
+   - Idle / Shrunk / Dot / Repair: draggable edge-snapping Flow Pill
+   - Active Recording: 3-part bottom floating dock:
+     [Circular X Cancel] + [Lavender Capsule (#E4D7FF / #2A213D) w/ Live Bars] + [Circular Check Confirm]
+   - Above Pill: Dark Live-Diff Card w/ Red Strikethroughs & "CLEANING IT UP" SVG Badge
+     smoothly morphing into the final polished sentence on [Confirm].
+   ========================================================================== */
+
+.flow-bubble-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 75;
+  overflow: hidden;
+}
+
+.flow-bubble-anchor {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transform-origin: center center;
+  transition:
+    left 0.36s var(--ease-spring),
+    top 0.36s var(--ease-spring),
+    bottom 0.36s var(--ease-spring),
+    opacity 0.24s ease,
+    transform 0.32s var(--ease-spring);
+  z-index: 76;
+}
+
+.flow-bubble-anchor.is-dragging {
+  transition: none !important;
+  cursor: grabbing;
+}
+
+.flow-bubble-anchor.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.6);
+}
+
+/* Bottom-center docked mode when active recording / morphing */
+.flow-bubble-anchor.is-bottom-docked {
+  left: 50% !important;
+  top: auto !important;
+  bottom: calc(var(--bottomnav-height) + 16px + var(--safe-bottom));
+  transform: translateX(-50%);
+}
+
+/* Scaling across Wispr Flow's 4 discrete stops: 0.7x, 0.85x, 1.0x, 1.15x */
+.flow-bubble-scaler {
+  transform: scale(var(--bubble-scale, 0.85));
+  transform-origin: center center;
+  transition: transform 0.24s var(--ease-spring);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.flow-bubble-anchor.is-bottom-docked .flow-bubble-scaler {
+  transform: scale(1);
+}
+
+/* ==========================================================================
+   Idle / Processing / Repair Pill Shell
+   ========================================================================== */
+
+.flow-bubble {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 20, 24, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #FAF8F5;
+  box-shadow: var(--shadow-bubble);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: grab;
+  transition:
+    width 0.32s var(--ease-spring),
+    min-width 0.32s var(--ease-spring),
+    height 0.32s var(--ease-spring),
+    padding 0.32s var(--ease-spring),
+    border-radius 0.32s var(--ease-spring),
+    background 0.24s ease,
+    transform 0.22s var(--ease-spring),
+    opacity 0.24s ease;
+}
+
+[data-theme="dark"] .flow-bubble {
+  background: rgba(245, 244, 240, 0.94);
+  color: #0E0E11;
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.flow-bubble:active {
+  transform: scale(0.95);
+}
+
+.flow-bubble[data-state="idle"]::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1.5px solid var(--accent-teal);
+  opacity: 0.25;
+  animation: bubbleHalo 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes bubbleHalo {
+  0%, 100% { transform: scale(1); opacity: 0.24; }
+  50% { transform: scale(1.06); opacity: 0.05; }
+}
+
+/* Idle Shrunk Pill (5s inactivity or inside search field) */
+.flow-bubble[data-state="idle"].is-shrunk {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  opacity: 0.88;
+}
+
+.flow-bubble[data-state="idle"].is-shrunk.is-dot {
+  min-width: 22px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  opacity: 0.78;
+  background: var(--accent-teal);
+  border-width: 2px;
+}
+
+.flow-bubble[data-state="idle"].is-shrunk.is-dot .bubble-idle-glyph {
+  opacity: 0;
+  transform: scale(0.2);
+}
+
+.bubble-idle-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.bubble-idle-glyph span {
+  width: 2.8px;
+  border-radius: 99px;
+  background: currentColor;
+  transition: height 0.2s ease;
+}
+
+.bubble-idle-glyph span:nth-child(1) { height: 8px; opacity: 0.65; }
+.bubble-idle-glyph span:nth-child(2) { height: 15px; }
+.bubble-idle-glyph span:nth-child(3) { height: 21px; background: var(--accent-lilac); }
+.bubble-idle-glyph span:nth-child(4) { height: 14px; }
+.bubble-idle-glyph span:nth-child(5) { height: 9px; opacity: 0.65; }
+
+/* ==========================================================================
+   Signature 3-Part Floating Pill Dock (Recording State)
+   [Circular Cancel (X)]  [Lavender Capsule (#E4D7FF / #2A213D)]  [Circular Confirm (Check)]
+   ========================================================================== */
+
+.flow-bubble[data-state="recording"] {
+  min-width: auto;
+  height: auto;
+  padding: 0;
+  background: transparent !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: default;
+}
+
+.flow-bubble[data-state="recording"]::after {
+  display: none;
+}
+
+.bubble-ctrl-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-md);
+  transition: transform 0.16s var(--ease-spring), background 0.18s ease;
+}
+
+.bubble-ctrl-btn:active {
+  transform: scale(0.88);
+}
+
+/* Left Circular [X] Cancel Button */
+.bubble-ctrl-cancel {
+  background: rgba(255, 255, 255, 0.92);
+  color: #141418;
+  border: 1px solid rgba(20, 20, 24, 0.12);
+  backdrop-filter: blur(14px);
+}
+
+[data-theme="dark"] .bubble-ctrl-cancel {
+  background: rgba(34, 34, 42, 0.92);
+  color: #F5F4F0;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Right Circular [Check] Confirm/Insert Button */
+.bubble-ctrl-done {
+  background: #141418;
+  color: #FAF8F5;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="dark"] .bubble-ctrl-done {
+  background: #E4D7FF;
+  color: #191326;
+  border-color: rgba(228, 215, 255, 0.45);
+}
+
+/* Central Lavender-Tinted Capsule (#E4D7FF light / #2A213D dark) */
+.bubble-live-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  background: #E4D7FF;
+  color: #24193B;
+  border: 1px solid rgba(125, 108, 224, 0.34);
+  box-shadow: 0 12px 28px rgba(125, 108, 224, 0.24), 0 2px 8px rgba(14, 14, 17, 0.10);
+  position: relative;
+}
+
+[data-theme="dark"] .bubble-live-center {
+  background: #2A213D;
+  color: #EFE8FF;
+  border-color: rgba(190, 174, 255, 0.28);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(190, 174, 255, 0.14);
+}
+
+.bubble-live-center::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1.5px solid #8D7CE4;
+  opacity: 0.35;
+  animation: recPulse 1.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes recPulse {
+  0% { transform: scale(0.98); opacity: 0.48; }
+  100% { transform: scale(1.06); opacity: 0; }
+}
+
+/* 7-Bar Web Audio API Animated Waveform */
+.bubble-waveform {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 24px;
+}
+
+.bubble-waveform .wf-bar {
+  width: 3px;
+  min-height: 4px;
+  height: 6px;
+  border-radius: 99px;
+  background: #4C3688;
+  transition: height 60ms linear;
+}
+
+.bubble-waveform .wf-bar:nth-child(4) {
+  background: #7A5AF8;
+}
+
+[data-theme="dark"] .bubble-waveform .wf-bar {
+  background: #D8C7FF;
+}
+
+[data-theme="dark"] .bubble-waveform .wf-bar:nth-child(4) {
+  background: #FFFFFF;
+}
+
+.bubble-timer {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0.85;
+}
+
+/* Processing / Morph State */
+.flow-bubble[data-state="processing"] {
+  min-width: 156px;
+  height: 46px;
+  padding: 0 16px;
+  gap: 9px;
+  background: #2A213D;
+  color: #EFE8FF;
+  border: 1px solid rgba(190, 174, 255, 0.28);
+}
+
+.processing-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(228, 215, 255, 0.28);
+  border-top-color: #E4D7FF;
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.processing-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.bubble-processing-view {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* Repair Warning State */
+.flow-bubble[data-state="repair"] {
+  min-width: 56px;
+  height: 46px;
+  background: var(--accent-amber);
+  color: #FAF8F5;
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.bubble-repair-dot {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-coral);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg-canvas);
+}
+
+/* ==========================================================================
+   Dark Live-Diff Card Above Floating Pill ("CLEANING IT UP" -> Morph)
+   ========================================================================== */
+
+.bubble-live-caption {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%) translateY(10px) scale(0.97);
+  width: min(356px, calc(100vw - 28px));
+  padding: 13px 15px;
+  border-radius: 20px;
+  background: rgba(14, 14, 18, 0.94);
+  color: #F5F4F0;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  font-size: 13.5px;
+  line-height: 1.52;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(228, 215, 255, 0.08);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.24s ease,
+    transform 0.32s var(--ease-spring),
+    border-color 0.3s ease,
+    background 0.3s ease;
+  text-align: left;
+}
+
+.bubble-live-caption.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.bubble-live-caption[data-phase="morphed"] {
+  border-color: rgba(52, 194, 128, 0.45);
+  background: rgba(16, 22, 20, 0.96);
+}
+
+.bubble-live-caption-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cleaning-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(228, 215, 255, 0.14);
+  border: 1px solid rgba(228, 215, 255, 0.24);
+  color: #E4D7FF;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: all 0.28s var(--ease-spring);
+}
+
+.bubble-live-caption[data-phase="morphed"] .cleaning-badge {
+  background: rgba(52, 194, 128, 0.16);
+  border-color: rgba(52, 194, 128, 0.35);
+  color: #5CE0A0;
+}
+
+.caption-cleanup-stats {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: rgba(245, 244, 240, 0.65);
+}
+
+.bubble-live-text-body {
+  transition: opacity 0.24s ease, transform 0.26s var(--ease-spring);
+}
+
+.bubble-live-text-body.is-morphing-out {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Red Strikethroughs inside Dark Live-Diff Card & Cards */
+.vf-strike {
+  color: #FF6B6B;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: #EF4444;
+  background: rgba(239, 68, 68, 0.18);
+  padding: 1px 5px;
+  border-radius: 5px;
+  margin: 0 1px;
+  animation: strikeIn 0.22s var(--ease-spring) both;
+}
+
+.vf-dict-hit {
+  border-bottom: 1.5px dotted #C6B1FF;
+}
+
+.morphed-final-sentence {
+  color: #FAF8F5;
+  font-weight: 500;
+  animation: morphSentenceIn 0.32s var(--ease-spring) both;
+}
+
+@keyframes morphSentenceIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Light-surface overrides inside Home / Transcript History cards */
+.transcript-raw-box .vf-strike,
+.cleanup-live-card .vf-strike {
+  color: #DC2626;
+  text-decoration-color: #DC2626;
+  background: rgba(220, 38, 38, 0.11);
+}
+
+[data-theme="dark"] .transcript-raw-box .vf-strike,
+[data-theme="dark"] .cleanup-live-card .vf-strike {
+  color: #FF7B7B;
+  text-decoration-color: #EF4444;
+  background: rgba(239, 68, 68, 0.18);
+}
+
+@keyframes strikeIn {
+  from {
+    opacity: 0.35;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.whisper-indicator {
+  position: absolute;
+  bottom: -7px;
+  background: var(--accent-lilac);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  text-transform: uppercase;
+  box-shadow: var(--shadow-xs);
+}
