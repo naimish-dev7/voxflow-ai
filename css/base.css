@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VoxFlow Base Styles & Mobile-First Android App Shell
+   VoxFlow Base Styles & Mobile-First Android App Shell — Master Edition
    ========================================================================== */
 
 *, *::before, *::after {
@@ -26,6 +26,7 @@ body {
   min-height: 100dvh;
   overflow: hidden;
   line-height: 1.45;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -40,6 +41,15 @@ button {
   border: none;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: 2px;
 }
 
 input, textarea {
@@ -85,6 +95,18 @@ a {
   flex-direction: column;
   position: relative;
   overflow: hidden;
+  isolation: isolate;
+}
+
+/* Subtle Ambient Mesh Lighting inside Shell */
+.android-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ambient-mesh-shell);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.4s ease;
 }
 
 /* Desktop Studio Showcase Context (hidden on mobile screens) */
@@ -106,16 +128,16 @@ a {
     border-radius: 40px;
     border: 1px solid var(--border-strong);
     box-shadow:
-      0 30px 70px rgba(20, 20, 18, 0.16),
-      0 8px 24px rgba(20, 20, 18, 0.08),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      0 32px 76px rgba(20, 20, 18, 0.17),
+      0 10px 26px rgba(20, 20, 18, 0.08),
+      var(--specular-top);
     transform: translateZ(0);
   }
 
   .desktop-studio-chrome {
     display: flex;
     flex-direction: column;
-    max-width: 300px;
+    max-width: 308px;
     gap: 16px;
     color: var(--ink-primary);
   }
@@ -143,15 +165,16 @@ a {
 .editorial-title {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
+  letter-spacing: -0.035em;
+  line-height: 1.07;
+  text-wrap: balance;
 }
 
 .section-label {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   color: var(--ink-muted);
 }
 
@@ -166,33 +189,51 @@ a {
   border: 0;
 }
 
-/* App Viewport Content Area */
+/* App Top Bar */
 .app-topbar {
   height: calc(var(--topbar-height) + var(--safe-top));
-  padding: var(--safe-top) 16px 0;
+  padding: var(--safe-top) 14px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   background: var(--bg-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
   border-bottom: 1px solid var(--border-hairline);
+  box-shadow: var(--specular-subtle);
   flex-shrink: 0;
+  position: relative;
   z-index: 20;
 }
 
+@media (max-width: 360px) {
+  .app-topbar {
+    padding: var(--safe-top) 10px 0;
+    gap: 5px;
+  }
+}
+
+/* App Viewport Content Area */
 .app-viewport {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
   scroll-behavior: smooth;
-  padding: 16px 18px calc(var(--bottomnav-height) + 84px + var(--safe-bottom));
+  padding: 16px 18px calc(var(--bottomnav-height) + 96px + var(--safe-bottom));
   position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 360px) {
+  .app-viewport {
+    padding: 14px 13px calc(var(--bottomnav-height) + 96px + var(--safe-bottom));
+  }
 }
 
 .tab-panel {
   display: none;
-  animation: panelEnter 0.28s var(--ease-spring) both;
+  animation: panelEnter 0.30s var(--ease-spring) both;
 }
 
 .tab-panel.active {
@@ -219,9 +260,10 @@ a {
   height: calc(var(--bottomnav-height) + var(--safe-bottom));
   padding: 6px 8px calc(8px + var(--safe-bottom));
   background: var(--bg-glass);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
   border-top: 1px solid var(--border-hairline);
+  box-shadow: var(--specular-subtle);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
@@ -241,12 +283,18 @@ a {
   padding: 6px 2px;
   border-radius: var(--radius-md);
   color: var(--ink-muted);
-  transition: color 0.18s ease, transform 0.18s var(--ease-spring);
+  transition: color 0.18s ease, transform 0.2s var(--ease-spring);
   position: relative;
 }
 
+@media (hover: hover) {
+  .nav-item:hover {
+    color: var(--ink-primary);
+  }
+}
+
 .nav-item:active {
-  transform: scale(0.93);
+  transform: scale(0.92);
 }
 
 .nav-item.active {
@@ -260,11 +308,12 @@ a {
   width: 44px;
   height: 28px;
   border-radius: var(--radius-pill);
-  transition: background-color 0.22s var(--ease-spring);
+  transition: background-color 0.24s var(--ease-spring), transform 0.24s var(--ease-spring), box-shadow 0.24s ease;
 }
 
 .nav-item.active .nav-pill {
   background: var(--accent-teal-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .nav-item svg {
@@ -282,6 +331,8 @@ a {
 /* Mini-Capsule Fallback Mode (when Document PiP isn't supported) */
 .mini-capsule-bar {
   display: none;
+  position: relative;
+  z-index: 20;
 }
 
 body.mini-capsule-mode .stage-wrapper {
@@ -325,4 +376,14 @@ body.mini-capsule-mode .flow-bubble-anchor {
   top: auto !important;
   bottom: 16px !important;
   transform: translateX(-50%);
+}
+
+/* Respect Reduced Motion Preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

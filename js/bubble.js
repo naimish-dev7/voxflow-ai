@@ -13,6 +13,7 @@
 import { CONTEXT_PILLS } from './data.js';
 import { store } from './storage.js';
 import { icon } from './icons.js';
+import { nativeBridge } from './native-bridge.js';
 import { buildLiveCleanupPreview, polishWithOptionalGemini } from './polisher.js';
 import { VoiceEngine } from './voice.js';
 
@@ -27,6 +28,8 @@ export class FlowBubbleController {
   constructor(hooks = {}) {
     this.hooks = hooks;
     this.voice = new VoiceEngine();
+    this.nativeBridge = nativeBridge;
+    this.nativeOverlayActive = false;
 
     this.layerEl = document.getElementById('flowBubbleLayer');
     this.anchorEl = document.getElementById('flowBubbleAnchor');
@@ -75,8 +78,12 @@ export class FlowBubbleController {
   }
 
   haptic(ms = 12) {
-    if (store.getState().bubble.haptics && navigator.vibrate) {
+    if (!store.getState().bubble.haptics || typeof navigator?.vibrate !== 'function') return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    try {
       navigator.vibrate(ms);
+    } catch {
+      // Ignore browser haptic intervention errors
     }
   }
 
@@ -211,9 +218,14 @@ export class FlowBubbleController {
     if (isDockedBottom) {
       const sandboxOpen = document.getElementById('sandboxOverlay')?.classList.contains('open');
       const onboardingOpen = !document.getElementById('onboardingOverlay')?.classList.contains('hidden');
-      this.anchorEl.style.bottom = (sandboxOpen || onboardingOpen)
-        ? '108px'
-        : 'calc(var(--bottomnav-height) + 16px + var(--safe-bottom))';
+      const tutorialOpen = !document.getElementById('tutorialOverlay')?.classList.contains('hidden');
+      if (tutorialOpen) {
+        this.anchorEl.style.bottom = 'calc(76px + var(--safe-bottom))';
+      } else if (sandboxOpen || onboardingOpen) {
+        this.anchorEl.style.bottom = '108px';
+      } else {
+        this.anchorEl.style.bottom = 'calc(var(--bottomnav-height) + 18px + var(--safe-bottom))';
+      }
     } else {
       this.anchorEl.style.bottom = '';
     }
@@ -419,6 +431,9 @@ export class FlowBubbleController {
           }
         }
       },
+      onAmplitude: (level) => {
+        this.hooks.onAmplitude?.(level);
+      },
       onTick: (sec) => {
         const m = Math.floor(sec / 60);
         const rem = sec % 60;
@@ -549,12 +564,12 @@ export class FlowBubbleController {
     }, 180);
   }
 
-  commitDictationResult(result) {
+  async commitDictationResult(result) {
     if (!result.polished) return;
 
     const s = store.getState();
     const recordId = `t_${Date.now()}`;
-    const isFloatingMode = Boolean(this.pipWindow || this.isMiniCapsule);
+    const isFloatingMode = Boolean(this.pipWindow || this.isMiniCapsule || this.nativeOverlayActive);
 
     // Check Free tier soft limit notice
     if (s.user.plan === 'free' && s.user.weeklyWordsUsed + result.wordCount > s.user.weeklyWordLimit) {
@@ -595,8 +610,15 @@ export class FlowBubbleController {
     this.clearFocusedInputIfDetached();
 
     if (isFloatingMode) {
-      navigator.clipboard?.writeText(result.polished).catch(() => {});
-      this.hooks.onToast?.(`Auto-copied to clipboard (${result.wpm} WPM)`, { iconName: 'copy' });
+      const injected = await this.nativeBridge.injectText(result.polished, {
+        autoCopy: s.bubble.autoCopy !== false
+      });
+      this.hooks.onToast?.(
+        injected.method === 'accessibility'
+          ? `Injected into active app (${result.wpm} WPM)`
+          : `Auto-copied to clipboard (${result.wpm} WPM)`,
+        { iconName: injected.method === 'accessibility' ? 'check' : 'copy' }
+      );
     } else if (this.activeTargetEl) {
       const target = this.activeTargetEl;
       const previousValue = target.value ?? '';
@@ -609,7 +631,7 @@ export class FlowBubbleController {
       target.focus();
 
       if (s.bubble.autoCopy !== false) {
-        navigator.clipboard?.writeText(result.polished).catch(() => {});
+        this.nativeBridge.copyToClipboard(result.polished).catch(() => {});
       }
 
       this.pendingUndo = { target, previousValue, recordId };
@@ -624,17 +646,51 @@ export class FlowBubbleController {
         }
       );
     } else {
-      navigator.clipboard?.writeText(result.polished).catch(() => {});
-      this.hooks.onToast?.(`Polished & auto-copied (${result.wpm} WPM)`, { iconName: 'copy' });
+      const injected = await this.nativeBridge.injectText(result.polished, {
+        autoCopy: s.bubble.autoCopy !== false
+      });
+      this.hooks.onToast?.(
+        injected.method === 'accessibility'
+          ? `Injected into active app (${result.wpm} WPM)`
+          : injected.copied
+            ? `Polished & auto-copied (${result.wpm} WPM)`
+            : `Polished (${result.wpm} WPM)`,
+        { iconName: injected.method === 'accessibility' ? 'check' : injected.copied ? 'copy' : 'check' }
+      );
     }
 
     this.hooks.onDictationComplete?.(result);
   }
 
   async toggleFloatPill() {
-    if (this.pipWindow || this.isMiniCapsule) {
-      this.exitFloatMode();
+    if (this.pipWindow || this.isMiniCapsule || this.nativeOverlayActive) {
+      await this.exitFloatMode();
       return;
+    }
+
+    const caps = this.nativeBridge.getCapabilities();
+    if (caps.hasOverlayPlugin) {
+      const s = store.getState();
+      const res = await this.nativeBridge.toggleFloatingOverlay(true, {
+        size: s.bubble?.size ?? 0.85,
+        whisperMode: Boolean(s.bubble?.whisperMode),
+        lang: s.languages?.[0] || 'en-US',
+        theme: document.documentElement?.dataset?.theme || s.theme || 'light'
+      });
+      if (res?.handledNatively) {
+        this.nativeOverlayActive = Boolean(res.active);
+        if (res.permissionRequired) {
+          this.hooks.onToast?.('Grant Display Over Other Apps permission in Android Settings', {
+            iconName: 'alertTriangle'
+          });
+        } else {
+          this.hooks.onToast?.(
+            this.nativeOverlayActive ? 'Android Floating Overlay active' : 'Android Floating Overlay paused',
+            { iconName: 'pip' }
+          );
+        }
+        return;
+      }
     }
 
     if ('documentPictureInPicture' in window) {
@@ -656,7 +712,12 @@ export class FlowBubbleController {
     this.hooks.onToast?.('Mini-Capsule active — tap pill to speak & auto-copy');
   }
 
-  exitFloatMode() {
+  async exitFloatMode() {
+    if (this.nativeOverlayActive) {
+      await this.nativeBridge.toggleFloatingOverlay(false);
+      this.nativeOverlayActive = false;
+      this.hooks.onToast?.('Android Floating Overlay paused', { iconName: 'pip' });
+    }
     if (this.pipWindow) {
       try {
         this.pipWindow.close();

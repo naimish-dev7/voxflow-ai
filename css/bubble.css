@@ -11,7 +11,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 75;
+  z-index: 85;
   overflow: hidden;
 }
 
@@ -28,7 +28,7 @@
     bottom 0.36s var(--ease-spring),
     opacity 0.24s ease,
     transform 0.32s var(--ease-spring);
-  z-index: 76;
+  z-index: 86;
 }
 
 .flow-bubble-anchor.is-dragging {
@@ -46,8 +46,22 @@
 .flow-bubble-anchor.is-bottom-docked {
   left: 50% !important;
   top: auto !important;
-  bottom: calc(var(--bottomnav-height) + 16px + var(--safe-bottom));
+  bottom: calc(var(--bottomnav-height) + 18px + var(--safe-bottom));
   transform: translateX(-50%);
+  width: 100%;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+}
+
+@supports selector(:has(*)) {
+  .android-shell:not(:has(.sandbox-overlay.open)):not(:has(.onboarding-overlay:not(.hidden))):not(:has(.tutorial-overlay:not(.hidden))) .flow-bubble-anchor.is-bottom-docked {
+    bottom: calc(var(--bottomnav-height) + 18px + var(--safe-bottom)) !important;
+  }
+
+  .android-shell:has(.tutorial-overlay:not(.hidden)) .flow-bubble-anchor.is-bottom-docked {
+    bottom: calc(76px + var(--safe-bottom)) !important;
+  }
 }
 
 /* Scaling across Wispr Flow's 4 discrete stops: 0.7x, 0.85x, 1.0x, 1.15x */
@@ -63,6 +77,13 @@
 
 .flow-bubble-anchor.is-bottom-docked .flow-bubble-scaler {
   transform: scale(1);
+  width: 100%;
+  pointer-events: none;
+}
+
+.flow-bubble-anchor.is-bottom-docked .flow-bubble {
+  pointer-events: auto;
+  max-width: calc(100% - 20px);
 }
 
 /* ==========================================================================
@@ -79,11 +100,11 @@
   padding: 0 14px;
   border-radius: var(--radius-pill);
   background: rgba(20, 20, 24, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
   color: #FAF8F5;
-  box-shadow: var(--shadow-bubble);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: var(--shadow-bubble), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   cursor: grab;
   transition:
     width 0.32s var(--ease-spring),
@@ -99,11 +120,18 @@
 [data-theme="dark"] .flow-bubble {
   background: rgba(245, 244, 240, 0.94);
   color: #0E0E11;
-  border-color: rgba(255, 255, 255, 0.32);
+  border-color: rgba(255, 255, 255, 0.38);
+  box-shadow: var(--shadow-bubble), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+@media (hover: hover) {
+  .flow-bubble[data-state="idle"]:hover {
+    transform: translateY(-1px) scale(1.03);
+  }
 }
 
 .flow-bubble:active {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
 
 .flow-bubble[data-state="idle"]::after {
@@ -199,8 +227,14 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: var(--shadow-md);
-  transition: transform 0.16s var(--ease-spring), background 0.18s ease;
+  box-shadow: var(--shadow-md), var(--specular-subtle);
+  transition: transform 0.18s var(--ease-spring), background 0.18s ease, box-shadow 0.18s ease;
+}
+
+@media (hover: hover) {
+  .bubble-ctrl-btn:hover {
+    transform: translateY(-1px) scale(1.04);
+  }
 }
 
 .bubble-ctrl-btn:active {
@@ -209,29 +243,32 @@
 
 /* Left Circular [X] Cancel Button */
 .bubble-ctrl-cancel {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   color: #141418;
   border: 1px solid rgba(20, 20, 24, 0.12);
   backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 [data-theme="dark"] .bubble-ctrl-cancel {
-  background: rgba(34, 34, 42, 0.92);
+  background: rgba(34, 34, 42, 0.94);
   color: #F5F4F0;
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 /* Right Circular [Check] Confirm/Insert Button */
 .bubble-ctrl-done {
   background: #141418;
   color: #FAF8F5;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 [data-theme="dark"] .bubble-ctrl-done {
   background: #E4D7FF;
   color: #191326;
-  border-color: rgba(228, 215, 255, 0.45);
+  border-color: rgba(228, 215, 255, 0.5);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 /* Central Lavender-Tinted Capsule (#E4D7FF light / #2A213D dark) */
@@ -245,16 +282,23 @@
   border-radius: var(--radius-pill);
   background: #E4D7FF;
   color: #24193B;
-  border: 1px solid rgba(125, 108, 224, 0.34);
-  box-shadow: 0 12px 28px rgba(125, 108, 224, 0.24), 0 2px 8px rgba(14, 14, 17, 0.10);
+  border: 1px solid rgba(125, 108, 224, 0.36);
+  box-shadow:
+    0 12px 28px rgba(125, 108, 224, 0.24),
+    0 2px 8px rgba(14, 14, 17, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
   position: relative;
+  min-width: 0;
 }
 
 [data-theme="dark"] .bubble-live-center {
   background: #2A213D;
   color: #EFE8FF;
-  border-color: rgba(190, 174, 255, 0.28);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(190, 174, 255, 0.14);
+  border-color: rgba(190, 174, 255, 0.30);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(190, 174, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .bubble-live-center::after {
@@ -280,6 +324,7 @@
   justify-content: center;
   gap: 3px;
   height: 24px;
+  flex-shrink: 0;
 }
 
 .bubble-waveform .wf-bar {
@@ -308,7 +353,30 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  opacity: 0.85;
+  opacity: 0.88;
+  flex-shrink: 0;
+}
+
+/* Narrow Mobile (320px-360px) Anti-Crowd Adjustments */
+@media (max-width: 360px) {
+  .flow-bubble[data-state="recording"] {
+    gap: 7px;
+  }
+  .bubble-ctrl-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .bubble-live-center {
+    height: 42px;
+    padding: 0 13px;
+    gap: 8px;
+  }
+  .bubble-waveform {
+    gap: 2.5px;
+  }
+  .bubble-timer {
+    font-size: 10.5px;
+  }
 }
 
 /* Processing / Morph State */
@@ -319,7 +387,8 @@
   gap: 9px;
   background: #2A213D;
   color: #EFE8FF;
-  border: 1px solid rgba(190, 174, 255, 0.28);
+  border: 1px solid rgba(190, 174, 255, 0.32);
+  box-shadow: var(--shadow-bubble), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .processing-spinner {
@@ -380,17 +449,23 @@
   bottom: calc(100% + 14px);
   left: 50%;
   transform: translateX(-50%) translateY(10px) scale(0.97);
-  width: min(356px, calc(100vw - 28px));
+  width: min(356px, calc(100% - 24px));
+  max-height: min(34dvh, 200px);
+  overflow-y: auto;
+  z-index: 88;
   padding: 13px 15px;
   border-radius: 20px;
   background: rgba(14, 14, 18, 0.94);
   color: #F5F4F0;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   font-size: 13.5px;
   line-height: 1.52;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(228, 215, 255, 0.08);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(228, 215, 255, 0.08);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
   opacity: 0;
   pointer-events: none;
   transition:
@@ -407,7 +482,7 @@
 }
 
 .bubble-live-caption[data-phase="morphed"] {
-  border-color: rgba(52, 194, 128, 0.45);
+  border-color: rgba(52, 194, 128, 0.48);
   background: rgba(16, 22, 20, 0.96);
 }
 
@@ -434,6 +509,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transition: all 0.28s var(--ease-spring);
+  flex-shrink: 0;
 }
 
 .bubble-live-caption[data-phase="morphed"] .cleaning-badge {
@@ -446,10 +522,13 @@
   font-family: var(--font-mono);
   font-size: 10.5px;
   color: rgba(245, 244, 240, 0.65);
+  text-align: right;
 }
 
 .bubble-live-text-body {
   transition: opacity 0.24s ease, transform 0.26s var(--ease-spring);
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .bubble-live-text-body.is-morphing-out {

@@ -26,7 +26,10 @@ import { icon } from './icons.js';
 import { buildLiveCleanupPreview, polishTranscript } from './polisher.js';
 import { store } from './storage.js';
 import { ReadAloudEngine } from './tts.js';
+import { VoxTutorial } from './tutorial.js';
 import { VoiceEngine } from './voice.js';
+
+const FACE_GUIDE_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/></svg>`;
 
 function esc(str) {
   return String(str ?? '')
@@ -91,6 +94,8 @@ export class VoxUI {
     this.noteLiveText = '';
     this.liveCleanupState = null;
     this.deferredInstallPrompt = null;
+    this.tutorial = null;
+    this.lastActiveTab = null;
 
     this.sheetBackdrop = document.getElementById('sheetBackdrop');
     this.sheetTitle = document.getElementById('sheetTitle');
@@ -101,11 +106,34 @@ export class VoxUI {
     this.bindChrome();
   }
 
+  setTutorial(tutorial) {
+    this.tutorial = tutorial;
+  }
+
+  ensureTutorial() {
+    if (!this.tutorial) {
+      this.tutorial = new VoxTutorial({
+        bubble: this.bubble,
+        ui: this,
+        showToast: this.showToast
+      });
+    }
+    return this.tutorial;
+  }
+
   bindChrome() {
     document.getElementById('closeSheetBtn').addEventListener('click', () => this.closeSheet());
     this.sheetBackdrop.addEventListener('click', (e) => {
       if (e.target === this.sheetBackdrop) this.closeSheet();
     });
+    const openGuideBtn = document.getElementById('openGuideBtn');
+    if (openGuideBtn && !openGuideBtn.dataset.guideBound) {
+      openGuideBtn.dataset.guideBound = 'true';
+      openGuideBtn.addEventListener('click', () => {
+        const tut = this.ensureTutorial();
+        if (!tut.isOpen()) tut.open(0);
+      });
+    }
   }
 
   renderAll(reason = 'update') {
@@ -201,11 +229,24 @@ export class VoxUI {
   }
 
   updateBottomNav(activeTab) {
+    const tabChanged = this.lastActiveTab !== activeTab;
+    this.lastActiveTab = activeTab;
+
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === activeTab);
     });
     document.querySelectorAll('.tab-panel').forEach((panel) => {
-      panel.classList.toggle('active', panel.id === `tab-${activeTab}`);
+      const isActive = panel.id === `tab-${activeTab}`;
+      panel.classList.toggle('active', isActive);
+      if (isActive && tabChanged) {
+        panel.classList.remove('is-entering');
+        void panel.offsetWidth;
+        panel.classList.add('is-entering');
+        clearTimeout(panel._kineticTimer);
+        panel._kineticTimer = setTimeout(() => {
+          panel.classList.remove('is-entering');
+        }, 650);
+      }
     });
   }
 
@@ -325,7 +366,7 @@ export class VoxUI {
          </div>`;
 
     container.innerHTML = `
-      <div class="hero-header">
+      <div class="hero-header kinetic-stagger" style="--stagger-i:0;">
         <div>
           <span class="section-label">Voice in Motion</span>
           <h1>Good day, ${esc(s.user.name)}</h1>
@@ -336,7 +377,7 @@ export class VoxUI {
       </div>
 
       <!-- Dual-Action Hero Buttons: Install PWA & Download APK -->
-      <div class="dual-actions-row">
+      <div class="dual-actions-row kinetic-stagger" style="--stagger-i:1;">
         <button class="dual-action-btn is-pwa" id="heroInstallPwaBtn">
           ${icon('installPwa')}
           <span>Install PWA</span>
@@ -347,7 +388,7 @@ export class VoxUI {
         </button>
       </div>
 
-      <div class="stats-grid tabular-nums">
+      <div class="stats-grid tabular-nums kinetic-stagger" style="--stagger-i:2;">
         <div class="stat-card">
           <span class="stat-label">Streak</span>
           <span class="stat-value">${s.user.streakDays}d</span>
@@ -368,7 +409,7 @@ export class VoxUI {
       ${repairOrActiveBanner}
 
       <!-- 1-Tap Context Pills & Dictation Engine Bar -->
-      <div class="card" style="padding:12px 14px; margin-bottom:14px; display:flex; flex-direction:column; gap:10px;">
+      <div class="card kinetic-stagger" style="--stagger-i:3; padding:12px 14px; margin-bottom:14px; display:flex; flex-direction:column; gap:10px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
           <span class="section-label">1-Tap Context Pills</span>
           <div style="display:flex; align-items:center; gap:6px;">
@@ -405,7 +446,7 @@ export class VoxUI {
       </div>
 
       <!-- Live Strikethrough Cleanup Preview Card -->
-      <div class="cleanup-live-card">
+      <div class="cleanup-live-card kinetic-stagger" style="--stagger-i:4;">
         <div class="cleanup-live-head">
           <span class="cleanup-live-title">${icon('wand')}<span>Live Strikethrough Cleanup</span></span>
           <div style="display:flex; align-items:center; gap:8px;">
@@ -585,7 +626,7 @@ export class VoxUI {
     );
 
     container.innerHTML = `
-      <div class="hero-header">
+      <div class="hero-header kinetic-stagger" style="--stagger-i:0;">
         <div>
           <span class="section-label">Custom Vocabulary</span>
           <h1>Dictionary</h1>
@@ -594,14 +635,14 @@ export class VoxUI {
         <button class="btn btn-primary btn-sm" id="openAddWordBtn">${icon('plus')}<span>Add Word</span></button>
       </div>
 
-      <div class="search-bar">
+      <div class="search-bar kinetic-stagger" style="--stagger-i:1;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
         </svg>
         <input type="search" data-search-field="true" id="dictSearchInput" value="${esc(this.filters.dictionaryQuery)}" placeholder="Filter ${s.dictionary.length} custom terms...">
       </div>
 
-      <div class="list-stack">
+      <div class="list-stack kinetic-stagger" style="--stagger-i:2;">
         ${list.length ? list.map((entry) => `
           <div class="dict-card">
             <div class="dict-row">
@@ -669,7 +710,7 @@ export class VoxUI {
     );
 
     container.innerHTML = `
-      <div class="hero-header">
+      <div class="hero-header kinetic-stagger" style="--stagger-i:0;">
         <div>
           <span class="section-label">Voice Shortcuts</span>
           <h1>Snippets</h1>
@@ -678,14 +719,14 @@ export class VoxUI {
         <button class="btn btn-primary btn-sm" id="openAddSnippetBtn">${icon('plus')}<span>New</span></button>
       </div>
 
-      <div class="search-bar">
+      <div class="search-bar kinetic-stagger" style="--stagger-i:1;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
         </svg>
         <input type="search" data-search-field="true" id="snippetSearchInput" value="${esc(this.filters.snippetQuery)}" placeholder="Search spoken triggers or expansions...">
       </div>
 
-      <div class="list-stack">
+      <div class="list-stack kinetic-stagger" style="--stagger-i:2;">
         ${list.length ? list.map((sn) => `
           <div class="snippet-card">
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
@@ -765,7 +806,7 @@ export class VoxUI {
   renderStyle(s) {
     const container = document.getElementById('tab-style');
 
-    const categoriesHtml = STYLE_CATEGORIES.map((cat) => {
+    const categoriesHtml = STYLE_CATEGORIES.map((cat, idx) => {
       const activeTone = s.styles[cat.id];
       const preview = polishTranscript(cat.sampleRaw, {
         styles: s.styles,
@@ -776,7 +817,7 @@ export class VoxUI {
       }).polished;
 
       return `
-        <div class="style-card">
+        <div class="style-card kinetic-stagger" style="--stagger-i:${idx + 1};">
           <div class="style-card-header">
             <div>
               <div class="style-cat-title">${esc(cat.label)}</div>
@@ -803,7 +844,7 @@ export class VoxUI {
     }).join('');
 
     container.innerHTML = `
-      <div class="hero-header">
+      <div class="hero-header kinetic-stagger" style="--stagger-i:0;">
         <div>
           <span class="section-label">Context Formatting</span>
           <h1>Style</h1>
@@ -883,7 +924,7 @@ export class VoxUI {
     });
 
     container.innerHTML = `
-      <div class="hero-header">
+      <div class="hero-header kinetic-stagger" style="--stagger-i:0;">
         <div>
           <span class="section-label">Voice Capture &amp; Summaries</span>
           <h1>Notes</h1>
@@ -905,20 +946,20 @@ export class VoxUI {
           </p>
         </div>` : ''}
 
-      <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <div class="kinetic-stagger" style="--stagger-i:1; display:flex; gap:8px; margin-bottom:12px;">
         <button class="mini-chip ${this.filters.notesFilter === 'all' ? 'active' : ''}" data-notes-filter="all">All Notes</button>
         <button class="mini-chip ${this.filters.notesFilter === 'meeting' ? 'active' : ''}" data-notes-filter="meeting">Meetings</button>
         <button class="mini-chip ${this.filters.notesFilter === 'memo' ? 'active' : ''}" data-notes-filter="memo">Voice Memos</button>
       </div>
 
-      <div class="search-bar">
+      <div class="search-bar kinetic-stagger" style="--stagger-i:2;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
         </svg>
         <input type="search" data-search-field="true" id="notesSearchInput" value="${esc(this.filters.notesQuery)}" placeholder="Search summaries &amp; transcripts...">
       </div>
 
-      <div class="list-stack">
+      <div class="list-stack kinetic-stagger" style="--stagger-i:3;">
         ${list.map((note) => `
           <article class="note-card">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
@@ -1228,6 +1269,9 @@ export class VoxUI {
             <button class="btn btn-primary btn-block" data-auth-provider="Google">Continue with Google</button>
             <button class="btn btn-secondary btn-block" data-auth-provider="Microsoft">Continue with Microsoft</button>
             <button class="btn btn-soft btn-block" data-auth-provider="Email">Continue with Email</button>
+            <button class="btn btn-secondary btn-block" id="onbOpenFaceGuideBtn" style="border-color:var(--accent-teal-border); color:var(--accent-teal);">
+              ${FACE_GUIDE_ICON}<span>Interactive Face Guide</span>
+            </button>
           </div>
         </div>
       `;
@@ -1372,10 +1416,15 @@ export class VoxUI {
       });
     });
 
+    this.onboardingOverlay.querySelector('#onbOpenFaceGuideBtn')?.addEventListener('click', () => {
+      this.ensureTutorial().open(0);
+    });
+
     this.onboardingOverlay.querySelector('#onbSkipBtn')?.addEventListener('click', () => {
       store.update((s) => {
         s.onboardingDone = true;
       });
+      this.ensureTutorial().maybeAutoOpenOnFirstVisit();
     });
 
     this.onboardingOverlay.querySelector('#onbNextBtn')?.addEventListener('click', () => {
@@ -1389,6 +1438,7 @@ export class VoxUI {
         s.onboardingDone = true;
       });
       this.showToast('Welcome to VoxFlow — Flow Bubble is live');
+      this.ensureTutorial().maybeAutoOpenOnFirstVisit();
     });
 
     if (step === 1) {
@@ -1806,6 +1856,16 @@ export class VoxUI {
           </div>
           <span class="badge badge-muted">Test</span>
         </button>
+        <button class="settings-row" style="width:100%; text-align:left;" id="openFaceGuideFromSettingsBtn">
+          <div class="settings-row-info">
+            <div class="settings-row-title" style="display:flex; align-items:center; gap:7px;">
+              <span style="color:var(--accent-teal); display:inline-flex;">${FACE_GUIDE_ICON}</span>
+              <span>Interactive Face Guide</span>
+            </div>
+            <div class="settings-row-sub">Animated SVG voice guide &amp; live dictation demo</div>
+          </div>
+          <span style="color:var(--ink-muted); display:inline-flex;">${icon('chevronRight')}</span>
+        </button>
         <button class="settings-row" style="width:100%; text-align:left;" id="replayOnboardingBtn">
           <div class="settings-row-info">
             <div class="settings-row-title">Replay Onboarding Walkthrough</div>
@@ -1971,6 +2031,11 @@ export class VoxUI {
         store.update((st) => { st.bubble.needsRepair = true; });
         this.closeSheet();
         this.showToast('Simulated connection drop — tap Flow Bubble to repair');
+      });
+
+      body.querySelector('#openFaceGuideFromSettingsBtn').addEventListener('click', () => {
+        this.closeSheet();
+        this.ensureTutorial().open(0);
       });
 
       body.querySelector('#replayOnboardingBtn').addEventListener('click', () => {
