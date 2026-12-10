@@ -1,0 +1,10 @@
+.DS_Store
+*.apk
+*.aab
+*.jks
+*.keystore
+local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/www/

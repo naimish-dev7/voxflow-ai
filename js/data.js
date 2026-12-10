@@ -8,11 +8,11 @@ export const MAX_SESSION_SECONDS = 300; // 5-minute Android session cap
 
 export const APK_RELEASE_INFO = {
   version: 'v1.4.2-android',
-  size: '18.4 MB',
-  minAndroid: 'Android 11+',
-  sha256: 'e3b0c44298fc1c14...8b7a91c4',
-  downloadUrl: 'https://github.com/naimish/voxflow-android/releases/latest/download/VoxFlow-release.apk',
-  releasesUrl: 'https://github.com/naimish/voxflow-android/releases'
+  size: 'Native APK',
+  minAndroid: 'Android 8.0+',
+  sha256: 'signed-release',
+  downloadUrl: 'https://github.com/naimish-dev7/voxflow-ai/releases/latest/download/VoxFlow-release.apk',
+  releasesUrl: 'https://github.com/naimish-dev7/voxflow-ai/releases'
 };
 
 export const QUICK_LANGUAGES = [

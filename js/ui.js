@@ -23,6 +23,7 @@ import {
   STYLE_TONES
 } from './data.js';
 import { icon } from './icons.js';
+import { nativeBridge } from './native-bridge.js';
 import { buildLiveCleanupPreview, polishTranscript } from './polisher.js';
 import { store } from './storage.js';
 import { ReadAloudEngine } from './tts.js';
@@ -416,8 +417,8 @@ export class VoxUI {
             <button class="mini-chip ${s.bubble.whisperMode ? 'active' : ''}" id="homeWhisperBtn">
               ${icon('mic')}<span>Whisper ${s.bubble.whisperMode ? '+Gain' : 'Off'}</span>
             </button>
-            <button class="mini-chip active" id="homeFloatPillBtn">
-              ${icon('pip')}<span>Float Pill</span>
+            <button class="mini-chip ${(this.bubble?.nativeOverlayActive || this.bubble?.pipWindow || this.bubble?.isMiniCapsule) ? 'active' : ''}" id="homeFloatPillBtn">
+              ${icon('pip')}<span>${this.bubble?.nativeOverlayActive ? 'Overlay Active' : 'Float Pill'}</span>
             </button>
           </div>
         </div>
@@ -1472,8 +1473,30 @@ export class VoxUI {
       });
 
       this.onboardingOverlay.querySelectorAll('[data-perm-key]').forEach((chk) => {
-        chk.addEventListener('change', () => {
+        chk.addEventListener('change', async () => {
           const k = chk.dataset.permKey;
+          if (nativeBridge.isNative()) {
+            if (k === 'overlay' && chk.checked) {
+              await nativeBridge.requestOverlayPermission();
+              const check = await nativeBridge.checkOverlayPermission();
+              store.update((s) => { s.permissions.overlay = Boolean(check.granted); });
+              this.showToast(check.granted ? 'Display Over Other Apps granted' : 'Enable VoxFlow in Android Overlay settings');
+              return;
+            }
+            if (k === 'accessibility' && chk.checked) {
+              await nativeBridge.requestAccessibilitySettings();
+              const check = await nativeBridge.checkAccessibilityPermission();
+              store.update((s) => { s.permissions.accessibility = Boolean(check.granted); });
+              this.showToast(check.granted ? 'Accessibility Service enabled' : 'Enable VoxFlow in Android Accessibility settings');
+              return;
+            }
+            if (k === 'batteryUnrestricted' && chk.checked) {
+              await nativeBridge.requestBatteryOptimization();
+              const check = await nativeBridge.checkBatteryOptimization();
+              store.update((s) => { s.permissions.batteryUnrestricted = Boolean(check.granted); });
+              return;
+            }
+          }
           store.update((s) => {
             s.permissions[k] = chk.checked;
           });
@@ -1698,33 +1721,135 @@ export class VoxUI {
     });
   }
 
-  openRepairSheet() {
+  async openRepairSheet() {
+    if (nativeBridge.isNative()) {
+      const [overlayPerm, accPerm, micPerm, batPerm] = await Promise.all([
+        nativeBridge.checkOverlayPermission(),
+        nativeBridge.checkAccessibilityPermission(),
+        nativeBridge.checkMicrophonePermission(),
+        nativeBridge.checkBatteryOptimization()
+      ]);
+      store.update((s) => {
+        if (overlayPerm.native) s.permissions.overlay = Boolean(overlayPerm.granted);
+        if (accPerm.native) s.permissions.accessibility = Boolean(accPerm.granted);
+        if (micPerm.native) s.permissions.microphone = Boolean(micPerm.granted);
+        if (batPerm.native) s.permissions.batteryUnrestricted = Boolean(batPerm.granted);
+        s.bubble.needsRepair = !(s.permissions.overlay && s.permissions.accessibility);
+      }, 'native-permissions');
+    }
+
+    const p = store.getState().permissions;
+    const isNative = nativeBridge.isNative();
+    const rowBadge = (ok, yesLabel = 'Ready', noLabel = 'Enable') => ok
+      ? `<span class="badge badge-teal">${yesLabel}</span>`
+      : `<span class="badge badge-coral">${noLabel}</span>`;
+
     this.openSheet('Repair Flow Bubble', `
       <div class="card-muted" style="border-left:3px solid var(--accent-amber);">
-        <div style="font-weight:700; margin-bottom:4px;">Accessibility Overlay Check</div>
+        <div style="font-weight:700; margin-bottom:4px;">${isNative ? 'Android System Bridge Diagnostics' : 'Accessibility Overlay Check'}</div>
         <p style="font-size:13px; color:var(--ink-secondary); line-height:1.5;">
-          On Android, conflicting accessibility shortcuts or aggressive battery limits can pause the floating Flow Bubble. Run reconnection below to restore seamless field detection.
+          On Android, VoxFlow needs <strong>Display Over Other Apps</strong> for the system-wide floating pill, <strong>Accessibility Service</strong> to auto-type into other apps, and <strong>Microphone</strong> to hear your voice.
         </p>
       </div>
       <div class="settings-group">
-        <div class="settings-row">
+        <button class="settings-row" style="width:100%; text-align:left;" id="repairOverlayBtn">
           <div class="settings-row-info">
-            <div class="settings-row-title">Main Accessibility Service</div>
-            <div class="settings-row-sub">Bound to active input targets</div>
+            <div class="settings-row-title">Display Over Other Apps</div>
+            <div class="settings-row-sub">${p.overlay ? 'System floating overlay permission active' : 'Tap to grant overlay permission in Android Settings'}</div>
           </div>
-          <span class="badge badge-teal">Ready</span>
-        </div>
-        <div class="settings-row">
+          ${rowBadge(p.overlay, 'Verified', 'Grant')}
+        </button>
+        <button class="settings-row" style="width:100%; text-align:left;" id="repairAccessibilityBtn">
           <div class="settings-row-info">
-            <div class="settings-row-title">Overlay Window Lock</div>
-            <div class="settings-row-sub">Display over other apps verified</div>
+            <div class="settings-row-title">VoxFlow Accessibility Service</div>
+            <div class="settings-row-sub">${p.accessibility ? 'Bound for cross-app auto-typing' : 'Tap to enable VoxFlow in Accessibility Settings'}</div>
           </div>
-          <span class="badge badge-teal">Verified</span>
-        </div>
+          ${rowBadge(p.accessibility, 'Ready', 'Enable')}
+        </button>
+        <button class="settings-row" style="width:100%; text-align:left;" id="repairMicBtn">
+          <div class="settings-row-info">
+            <div class="settings-row-title">Microphone Permission</div>
+            <div class="settings-row-sub">${p.microphone ? 'Audio capture ready' : 'Tap to allow microphone dictation'}</div>
+          </div>
+          ${rowBadge(p.microphone, 'Granted', 'Allow')}
+        </button>
+        <button class="settings-row" style="width:100%; text-align:left;" id="repairBatteryBtn">
+          <div class="settings-row-info">
+            <div class="settings-row-title">Unrestricted Battery</div>
+            <div class="settings-row-sub">${p.batteryUnrestricted ? 'Background service protected' : 'Tap to disable battery restrictions'}</div>
+          </div>
+          ${rowBadge(p.batteryUnrestricted, 'Optimal', 'Optimize')}
+        </button>
       </div>
-      <button class="btn btn-primary btn-block" id="runReconnectBtn">Reconnect Flow Bubble</button>
+      <button class="btn btn-primary btn-block" id="runReconnectBtn">${isNative ? 'Verify &amp; Start Floating Overlay' : 'Reconnect Flow Bubble'}</button>
     `, (body) => {
-      body.querySelector('#runReconnectBtn').addEventListener('click', () => {
+      body.querySelector('#repairOverlayBtn')?.addEventListener('click', async () => {
+        if (isNative) {
+          await nativeBridge.requestOverlayPermission();
+        } else {
+          store.update((s) => { s.permissions.overlay = true; });
+          this.openRepairSheet();
+        }
+      });
+      body.querySelector('#repairAccessibilityBtn')?.addEventListener('click', async () => {
+        if (isNative) {
+          await nativeBridge.requestAccessibilitySettings();
+        } else {
+          store.update((s) => { s.permissions.accessibility = true; });
+          this.openRepairSheet();
+        }
+      });
+      body.querySelector('#repairMicBtn')?.addEventListener('click', async () => {
+        const ok = await VoiceEngine.checkMicPermission();
+        store.update((s) => { s.permissions.microphone = ok; });
+        this.openRepairSheet();
+      });
+      body.querySelector('#repairBatteryBtn')?.addEventListener('click', async () => {
+        if (isNative) {
+          await nativeBridge.requestBatteryOptimization();
+        } else {
+          store.update((s) => { s.permissions.batteryUnrestricted = true; });
+          this.openRepairSheet();
+        }
+      });
+
+      body.querySelector('#runReconnectBtn').addEventListener('click', async () => {
+        if (isNative) {
+          const [overlayPerm, accPerm, micPerm] = await Promise.all([
+            nativeBridge.checkOverlayPermission(),
+            nativeBridge.checkAccessibilityPermission(),
+            nativeBridge.checkMicrophonePermission()
+          ]);
+          const allGood = Boolean(overlayPerm.granted && accPerm.granted);
+          store.update((s) => {
+            s.permissions.overlay = Boolean(overlayPerm.granted);
+            s.permissions.accessibility = Boolean(accPerm.granted);
+            s.permissions.microphone = Boolean(micPerm.granted);
+            s.bubble.needsRepair = !allGood;
+          });
+          if (!overlayPerm.granted) {
+            this.showToast('Please enable Display Over Other Apps first', { iconName: 'alertTriangle' });
+            await nativeBridge.requestOverlayPermission();
+            return;
+          }
+          if (!accPerm.granted) {
+            this.showToast('Please enable VoxFlow Accessibility Service for auto-type', { iconName: 'alertTriangle' });
+            await nativeBridge.requestAccessibilitySettings();
+            return;
+          }
+          const res = await nativeBridge.toggleFloatingOverlay(true, {
+            size: store.getState().bubble?.size ?? 0.85,
+            whisperMode: Boolean(store.getState().bubble?.whisperMode),
+            lang: store.getState().languages?.[0] || 'en-US',
+            theme: document.documentElement?.dataset?.theme || store.getState().theme || 'light'
+          });
+          this.bubble.nativeOverlayActive = Boolean(res?.active);
+          this.bubble.syncFloatButtonsUI?.();
+          this.closeSheet();
+          this.showToast('Android Floating Overlay & Auto-Type active');
+          return;
+        }
+
         store.update((s) => {
           s.bubble.needsRepair = false;
           s.permissions.accessibility = true;
@@ -1848,6 +1973,15 @@ export class VoxUI {
             <div class="settings-row-sub">${esc(s.languages.join(', '))} (100+ supported)</div>
           </div>
           <span style="color:var(--ink-muted); display:inline-flex;">${icon('chevronRight')}</span>
+        </button>
+        <button class="settings-row" style="width:100%; text-align:left;" id="openAndroidPermsBtn">
+          <div class="settings-row-info">
+            <div class="settings-row-title">Android Overlay &amp; Auto-Type</div>
+            <div class="settings-row-sub">${s.permissions.overlay && s.permissions.accessibility ? 'Floating overlay &amp; Accessibility ready' : 'Grant overlay &amp; accessibility permissions'}</div>
+          </div>
+          <span class="badge ${s.permissions.overlay && s.permissions.accessibility ? 'badge-teal' : 'badge-amber'}">
+            ${s.permissions.overlay && s.permissions.accessibility ? 'Ready' : 'Setup'}
+          </span>
         </button>
         <button class="settings-row" style="width:100%; text-align:left;" id="simulateRepairBtn">
           <div class="settings-row-info">
@@ -2026,6 +2160,10 @@ export class VoxUI {
       });
 
       body.querySelector('#openLangSheetBtn').addEventListener('click', () => this.openLanguagePickerSheet());
+
+      body.querySelector('#openAndroidPermsBtn')?.addEventListener('click', () => {
+        this.openRepairSheet();
+      });
 
       body.querySelector('#simulateRepairBtn').addEventListener('click', () => {
         store.update((st) => { st.bubble.needsRepair = true; });

@@ -662,6 +662,20 @@ export class FlowBubbleController {
     this.hooks.onDictationComplete?.(result);
   }
 
+  syncFloatButtonsUI() {
+    const active = Boolean(this.nativeOverlayActive || this.pipWindow || this.isMiniCapsule);
+    const homeBtn = document.getElementById('homeFloatPillBtn');
+    const topBtn = document.getElementById('topbarFloatBtn');
+    if (homeBtn) {
+      homeBtn.classList.toggle('active', active);
+      const span = homeBtn.querySelector('span');
+      if (span) span.textContent = this.nativeOverlayActive ? 'Overlay Active' : 'Float Pill';
+    }
+    if (topBtn) {
+      topBtn.classList.toggle('active', active);
+    }
+  }
+
   async toggleFloatPill() {
     if (this.pipWindow || this.isMiniCapsule || this.nativeOverlayActive) {
       await this.exitFloatMode();
@@ -679,13 +693,16 @@ export class FlowBubbleController {
       });
       if (res?.handledNatively) {
         this.nativeOverlayActive = Boolean(res.active);
+        this.syncFloatButtonsUI();
         if (res.permissionRequired) {
           this.hooks.onToast?.('Grant Display Over Other Apps permission in Android Settings', {
-            iconName: 'alertTriangle'
+            iconName: 'alertTriangle',
+            actionLabel: 'Repair',
+            onAction: () => this.hooks.onOpenRepair?.()
           });
         } else {
           this.hooks.onToast?.(
-            this.nativeOverlayActive ? 'Android Floating Overlay active' : 'Android Floating Overlay paused',
+            this.nativeOverlayActive ? 'Android Floating Overlay active across all apps' : 'Android Floating Overlay paused',
             { iconName: 'pip' }
           );
         }
@@ -700,6 +717,7 @@ export class FlowBubbleController {
           height: 228
         });
         this.mountDocumentPiP(pipWin);
+        this.syncFloatButtonsUI();
         return;
       } catch {
         // Fall through cleanly to Mini-Capsule fallback
@@ -709,6 +727,7 @@ export class FlowBubbleController {
     this.isMiniCapsule = true;
     document.body.classList.add('mini-capsule-mode');
     this.syncFromStore();
+    this.syncFloatButtonsUI();
     this.hooks.onToast?.('Mini-Capsule active — tap pill to speak & auto-copy');
   }
 
@@ -732,6 +751,7 @@ export class FlowBubbleController {
       document.body.classList.remove('mini-capsule-mode');
       this.applyAnchoredPosition();
     }
+    this.syncFloatButtonsUI();
   }
 
   mountDocumentPiP(pipWin) {

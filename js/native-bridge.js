@@ -299,6 +299,131 @@ export class VoxFlowNativeBridge {
     );
   }
 
+  checkMicrophonePermission() {
+    return this._checkPermission(
+      OVERLAY_CANDIDATES,
+      ['checkMicrophonePermission', 'hasMicrophonePermission'],
+      'microphone',
+      ['granted', 'allowed', 'ok'],
+      'Failed to check microphone permission'
+    );
+  }
+
+  requestMicrophonePermission() {
+    return this._requestPermission(
+      OVERLAY_CANDIDATES,
+      ['requestMicrophonePermission'],
+      'microphone',
+      ['granted', 'allowed', 'requested', 'ok'],
+      'requested',
+      'Failed to request microphone permission'
+    );
+  }
+
+  checkBatteryOptimization() {
+    return this._checkPermission(
+      OVERLAY_CANDIDATES,
+      ['checkBatteryOptimization', 'isBatteryOptimizationIgnored'],
+      'batteryUnrestricted',
+      ['granted', 'ignored', 'unrestricted', 'ok'],
+      'Failed to check battery optimization'
+    );
+  }
+
+  requestBatteryOptimization() {
+    return this._requestPermission(
+      OVERLAY_CANDIDATES,
+      ['requestBatteryOptimization', 'requestIgnoreBatteryOptimizations'],
+      'batteryUnrestricted',
+      ['granted', 'ignored', 'opened', 'ok'],
+      'opened',
+      'Failed to open battery optimization settings'
+    );
+  }
+
+  async isOverlayActive() {
+    const hit = this._findMethod(
+      this._getOrderedCandidates(OVERLAY_CANDIDATES),
+      ['isOverlayActive', 'isOverlayRunning']
+    );
+    if (!hit) return this.overlayActive;
+    try {
+      const { result } = await this._invokeMethod(hit, undefined, []);
+      const parsed = parseBoolField(result, ['active', 'running', 'enabled', 'ok']);
+      if (parsed !== null) this.overlayActive = parsed;
+      return this.overlayActive;
+    } catch {
+      return this.overlayActive;
+    }
+  }
+
+  hasNativeSpeech() {
+    const { androidInterface } = this._getPluginHandles();
+    return Boolean(
+      androidInterface &&
+      typeof androidInterface.startSpeechCapture === 'function' &&
+      typeof androidInterface.stopSpeechCapture === 'function'
+    );
+  }
+
+  startSpeechCapture(options = {}, handlers = {}) {
+    const win = this._getWindow();
+    const { androidInterface } = this._getPluginHandles();
+    if (!win || !androidInterface || typeof androidInterface.startSpeechCapture !== 'function') {
+      return null;
+    }
+
+    const disposers = [];
+    const bind = (eventName, fn) => {
+      if (typeof fn !== 'function') return;
+      const listener = (evt) => {
+        const detail = parseJsonIfNeeded(evt?.detail !== undefined ? evt.detail : evt);
+        fn(detail || {});
+      };
+      win.addEventListener(eventName, listener);
+      disposers.push(() => win.removeEventListener(eventName, listener));
+    };
+
+    bind('voxflow:speech-partial', handlers.onPartial);
+    bind('voxflow:speech-final', handlers.onFinal);
+    bind('voxflow:speech-rms', handlers.onRms);
+    bind('voxflow:speech-error', handlers.onError);
+    bind('voxflow:speech-end', handlers.onEnd);
+
+    try {
+      const raw = androidInterface.startSpeechCapture(JSON.stringify({
+        lang: options.lang || 'en-US',
+        whisperMode: Boolean(options.whisperMode)
+      }));
+      const parsed = parseJsonIfNeeded(raw);
+      if (parsed && parsed.ok === false) {
+        for (const d of disposers) d();
+        return null;
+      }
+    } catch {
+      for (const d of disposers) d();
+      return null;
+    }
+
+    return () => {
+      for (const d of disposers) {
+        try { d(); } catch {}
+      }
+      this.stopSpeechCapture();
+    };
+  }
+
+  stopSpeechCapture() {
+    const { androidInterface } = this._getPluginHandles();
+    if (androidInterface && typeof androidInterface.stopSpeechCapture === 'function') {
+      try {
+        androidInterface.stopSpeechCapture();
+      } catch {
+        // Ignore stop errors
+      }
+    }
+  }
+
   async toggleFloatingOverlay(enabled, options = {}) {
     const targetEnabled = typeof enabled === 'boolean' ? enabled : !this.overlayActive;
     const payload = {
@@ -388,7 +513,15 @@ export class VoxFlowNativeBridge {
     const str = String(text ?? '');
     if (!str) return false;
 
-    const { clipboardPlugin } = this._getPluginHandles();
+    const { clipboardPlugin, androidInterface } = this._getPluginHandles();
+    if (androidInterface && typeof androidInterface.copyToClipboard === 'function') {
+      try {
+        const res = parseJsonIfNeeded(androidInterface.copyToClipboard(str));
+        if (res === true || res?.ok === true) return true;
+      } catch {
+        // Fall through to Capacitor / Web Clipboard fallback
+      }
+    }
     if (clipboardPlugin && typeof clipboardPlugin.write === 'function') {
       try {
         await clipboardPlugin.write({ string: str });
@@ -490,9 +623,12 @@ export class VoxFlowNativeBridge {
         const { result } = await this._invokeMethod(hit, capPayload, [value]);
         const explicitStatus = parseBoolField(result, ['ok', 'success', 'injected', 'inserted']);
         if (explicitStatus !== false) {
-          const copied = autoCopy ? await this.copyToClipboard(value) : false;
-          this.lastInjectionMethod = 'accessibility';
-          return { ok: true, method: 'accessibility', copied };
+          const method = result?.method === 'clipboard' ? 'clipboard' : 'accessibility';
+          const copied = method === 'clipboard'
+            ? true
+            : (autoCopy ? await this.copyToClipboard(value) : false);
+          this.lastInjectionMethod = method;
+          return { ok: true, method, copied };
         }
         nativeError = typeof result?.error === 'string'
           ? result.error

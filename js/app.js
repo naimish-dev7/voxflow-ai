@@ -55,6 +55,7 @@ function showToast(message, opts = {}) {
 function syncNativeBubbleConfig(state) {
   const s = state || store.getState();
   const b = s.bubble || {};
+  const ai = s.ai || {};
   const resolvedTheme = document.documentElement?.dataset?.theme || s.theme || 'light';
 
   nativeBridge.syncBubbleConfig({
@@ -70,7 +71,17 @@ function syncNativeBubbleConfig(state) {
     xEdge: b.xEdge || 'right',
     yRatio: b.yRatio ?? 0.72,
     lang: s.languages?.[0] || 'en-US',
-    theme: resolvedTheme
+    theme: resolvedTheme,
+    activeContextPill: s.activeContextPill || 'clean',
+    styles: s.styles || {},
+    dictionary: s.dictionary || [],
+    snippets: s.snippets || [],
+    zeroDataRetention: Boolean(s.privacy?.zeroDataRetention),
+    ai: {
+      useGemini: Boolean(ai.useGemini),
+      geminiApiKey: String(ai.geminiApiKey || ''),
+      geminiModel: ai.geminiModel || 'gemini-2.5-flash'
+    }
   });
 }
 
@@ -142,24 +153,45 @@ function wireNativeBridge(bubble) {
   syncNativeBubbleConfig(store.getState());
 
   nativeBridge.subscribeNativeEvents({
-    onOverlayDictateStart: () => {
-      bubble.startRecording();
+    onOverlayDictateStart: (detail = {}) => {
+      bubble.nativeOverlayActive = true;
+      bubble.syncFloatButtonsUI?.();
+      if (!detail.fromService) {
+        bubble.startRecording();
+      }
     },
-    onOverlayDictateStop: () => {
-      bubble.stopAndProcess();
+    onOverlayDictateStop: (detail = {}) => {
+      if (detail.active === false) {
+        bubble.nativeOverlayActive = false;
+        bubble.syncFloatButtonsUI?.();
+      }
+      if (!detail.fromService) {
+        bubble.stopAndProcess();
+      }
     },
     onOverlayTranscript: async (detail = {}) => {
       const rawText = String(detail.rawText || detail.text || '').trim();
-      if (!rawText) return;
+      if (!rawText && !detail.polished) return;
 
       const cur = store.getState();
-      const result = polishTranscript(rawText, {
-        styles: cur.styles,
-        dictionary: cur.dictionary,
-        snippets: cur.snippets,
-        category: detail.category || 'other',
-        durationSec: Number(detail.durationSec) || 4
-      });
+      const result = detail.polished
+        ? {
+            raw: rawText || detail.polished,
+            polished: String(detail.polished).trim(),
+            cleanupHtml: detail.cleanupHtml || String(detail.polished).trim(),
+            removedFillersCount: Number(detail.removedFillersCount) || 0,
+            rephrasesFixedCount: Number(detail.rephrasesFixedCount) || 0,
+            wordCount: Number(detail.wordCount) || String(detail.polished).trim().split(/\s+/).filter(Boolean).length,
+            wpm: Number(detail.wpm) || 145,
+            tone: detail.tone || 'neutral'
+          }
+        : polishTranscript(rawText, {
+            styles: cur.styles,
+            dictionary: cur.dictionary,
+            snippets: cur.snippets,
+            category: detail.category || 'other',
+            durationSec: Number(detail.durationSec) || 4
+          });
 
       if (!result.polished) return;
 
@@ -187,6 +219,10 @@ function wireNativeBridge(bubble) {
         st.user.lastSyncedAt = Date.now();
       }, 'dictation-committed');
 
+      if (detail.alreadyInjected) {
+        return;
+      }
+
       const injected = await nativeBridge.injectText(result.polished, {
         autoCopy: cur.bubble?.autoCopy !== false,
         packageName: detail.packageName || ''
@@ -210,24 +246,44 @@ function wireNativeBridge(bubble) {
           s.bubble.needsRepair = !(s.permissions.overlay && s.permissions.accessibility);
         }
       }, 'native-permissions');
+      if (typeof perms.overlayActive === 'boolean') {
+        bubble.nativeOverlayActive = perms.overlayActive;
+        bubble.syncFloatButtonsUI?.();
+      }
     }
   });
 
-  if (nativeBridge.isNative()) {
+  const refreshNativeStatus = () => {
+    if (!nativeBridge.isNative()) return;
     Promise.all([
       nativeBridge.checkOverlayPermission(),
-      nativeBridge.checkAccessibilityPermission()
-    ]).then(([overlayPerm, accPerm]) => {
-      if (!overlayPerm.native && !accPerm.native) return;
+      nativeBridge.checkAccessibilityPermission(),
+      nativeBridge.checkMicrophonePermission(),
+      nativeBridge.checkBatteryOptimization(),
+      nativeBridge.isOverlayActive()
+    ]).then(([overlayPerm, accPerm, micPerm, batPerm, overlayRunning]) => {
+      bubble.nativeOverlayActive = Boolean(overlayRunning);
+      bubble.syncFloatButtonsUI?.();
+
       store.update((s) => {
         if (overlayPerm.native) s.permissions.overlay = Boolean(overlayPerm.granted);
         if (accPerm.native) s.permissions.accessibility = Boolean(accPerm.granted);
+        if (micPerm.native) s.permissions.microphone = Boolean(micPerm.granted);
+        if (batPerm.native) s.permissions.batteryUnrestricted = Boolean(batPerm.granted);
         if (overlayPerm.native || accPerm.native) {
           s.bubble.needsRepair = !(s.permissions.overlay && s.permissions.accessibility);
         }
       }, 'native-permissions');
     }).catch(() => {
       // Ignore native startup permission check errors
+    });
+  };
+
+  if (nativeBridge.isNative()) {
+    refreshNativeStatus();
+    window.addEventListener('focus', refreshNativeStatus);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshNativeStatus();
     });
   }
 }

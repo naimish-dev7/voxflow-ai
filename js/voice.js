@@ -8,6 +8,7 @@
    ========================================================================== */
 
 import { MAX_SESSION_SECONDS } from './data.js';
+import { nativeBridge } from './native-bridge.js';
 
 const FALLBACK_SAMPLES_BY_LANG = {
   'en-US': [
@@ -55,6 +56,8 @@ export class VoiceEngine {
     this.freqData = null;
 
     this.recognition = null;
+    this.nativeSpeechDisposer = null;
+    this.isNativeSpeech = false;
     this.finalTranscript = '';
     this.interimTranscript = '';
     this.isSimulated = false;
@@ -77,10 +80,18 @@ export class VoiceEngine {
   }
 
   static isSpeechSupported() {
-    return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition || nativeBridge.hasNativeSpeech());
   }
 
   static async checkMicPermission() {
+    if (nativeBridge.isNative()) {
+      const checked = await nativeBridge.checkMicrophonePermission();
+      if (checked.native && checked.granted) return true;
+      if (checked.native) {
+        const req = await nativeBridge.requestMicrophonePermission();
+        if (req.granted) return true;
+      }
+    }
     try {
       if (navigator.permissions?.query) {
         const status = await navigator.permissions.query({ name: 'microphone' });
@@ -135,6 +146,19 @@ export class VoiceEngine {
     if (this.isSimulated) {
       this.releaseAudioCaptureSync();
       this.startSimulatedSpeechStream(options.simulatedText);
+    } else if (nativeBridge.hasNativeSpeech()) {
+      await this.releaseAudioCapture();
+      if (!this.isActive) return;
+      const started = this.setupNativeSpeechRecognition(
+        resolveRecognitionLang(this.activeLang),
+        options.simulatedText
+      );
+      if (!started) {
+        this.fallbackToDemoStream(
+          options.simulatedText,
+          'Android mic permission needed — running Voice Demo stream'
+        );
+      }
     } else if (SpeechRec) {
       // Never hold getUserMedia during Web Speech API (prevents Android Chrome mic lock)
       try {
@@ -530,10 +554,73 @@ export class VoiceEngine {
     this.timerId = setInterval(update, 500);
   }
 
+  setupNativeSpeechRecognition(lang, fallbackText) {
+    this.isNativeSpeech = true;
+    const disposer = nativeBridge.startSpeechCapture(
+      { lang, whisperMode: this.whisperMode },
+      {
+        onPartial: (data) => {
+          if (!this.isActive || !this.isNativeSpeech) return;
+          const partial = String(data?.text || '').trim();
+          this.interimTranscript = partial;
+          const combined = `${this.finalTranscript} ${this.interimTranscript}`.trim();
+          this.boostSpeechEnergy(0.55);
+          this.callbacks.onTranscript?.(combined, false);
+        },
+        onFinal: (data) => {
+          if (!this.isActive || !this.isNativeSpeech) return;
+          const segment = String(data?.text || '').trim();
+          if (segment) {
+            this.finalTranscript = `${this.finalTranscript} ${segment}`.trim();
+          }
+          this.interimTranscript = '';
+          this.boostSpeechEnergy(0.65);
+          this.callbacks.onTranscript?.(this.finalTranscript, true);
+        },
+        onRms: (data) => {
+          if (!this.isActive || !this.isNativeSpeech) return;
+          const rms = Number(data?.level ?? 0);
+          if (Number.isFinite(rms) && rms > 0.08) {
+            this.boostSpeechEnergy(Math.min(1, rms));
+          }
+        },
+        onError: (data) => {
+          if (!this.isActive || !this.isNativeSpeech) return;
+          if (data?.fatal) {
+            this.isNativeSpeech = false;
+            this.nativeSpeechDisposer?.();
+            this.nativeSpeechDisposer = null;
+            this.fallbackToDemoStream(
+              fallbackText,
+              data?.message || 'Speech recognition unavailable — running Voice Demo stream'
+            );
+          }
+        }
+      }
+    );
+
+    if (!disposer) {
+      this.isNativeSpeech = false;
+      return false;
+    }
+    this.nativeSpeechDisposer = disposer;
+    return true;
+  }
+
   teardownRecognitionOnly() {
     if (this.restartTimerId) {
       clearTimeout(this.restartTimerId);
       this.restartTimerId = null;
+    }
+    if (this.nativeSpeechDisposer) {
+      const dispose = this.nativeSpeechDisposer;
+      this.nativeSpeechDisposer = null;
+      this.isNativeSpeech = false;
+      try {
+        dispose();
+      } catch {
+        // Ignore native speech cleanup errors
+      }
     }
     if (this.recognition) {
       const rec = this.recognition;

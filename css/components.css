@@ -873,6 +873,16 @@
   color: var(--ink-secondary);
 }
 
+.badge-coral {
+  background: var(--accent-coral-soft);
+  color: var(--accent-coral);
+}
+
+.badge-amber {
+  background: var(--accent-amber-soft);
+  color: var(--accent-amber);
+}
+
 .snippet-trigger {
   display: inline-flex;
   align-items: center;
