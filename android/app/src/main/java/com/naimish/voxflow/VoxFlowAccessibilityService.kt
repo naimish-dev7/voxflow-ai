@@ -12,7 +12,6 @@ import android.provider.Settings
 import android.text.TextUtils
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.inputmethod.EditorInfo
 import java.lang.ref.WeakReference
 
 data class InjectionResult(
@@ -156,14 +155,12 @@ class VoxFlowAccessibilityService : AccessibilityService() {
     private fun detectSearchField(node: AccessibilityNodeInfo): Boolean {
         val hint = node.hintText?.toString().orEmpty()
         val viewId = node.viewIdResourceName.orEmpty()
-        val combined = "$hint $viewId".lowercase()
-        val hasSearchIme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            node.imeActionId == EditorInfo.IME_ACTION_SEARCH
-        } else false
-        return hasSearchIme ||
-            combined.contains("search") ||
+        val desc = node.contentDescription?.toString().orEmpty()
+        val combined = "$hint $viewId $desc".lowercase()
+        return combined.contains("search") ||
             combined.contains("query") ||
             combined.contains("url_bar") ||
+            combined.contains("omnibox") ||
             combined.contains("filter")
     }
 
