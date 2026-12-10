@@ -349,6 +349,7 @@ function handleIncomingUrlParams(bubble, ui) {
 }
 
 function registerServiceWorker() {
+  if (nativeBridge.isNative()) return;
   if (!('serviceWorker' in navigator)) return;
   const doRegister = () => {
     navigator.serviceWorker.register('/sw.js').catch((err) => {

@@ -1,0 +1,17 @@
+{
+  "name": "voxflow",
+  "version": "1.4.2",
+  "private": true,
+  "description": "VoxFlow — Native Android floating voice dictation studio powered by Capacitor and Accessibility auto-type.",
+  "scripts": {
+    "prepare:www": "node scripts/prepare-www.mjs",
+    "cap:sync": "node scripts/prepare-www.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/core": "^6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1"
+  }
+}

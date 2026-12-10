@@ -1,4 +1,7 @@
 .DS_Store
+node_modules/
+www/
+dist/
 *.apk
 *.aab
 *.jks
@@ -7,4 +10,10 @@ local.properties
 android/.gradle/
 android/build/
 android/app/build/
-android/app/src/main/assets/www/
+android/capacitor.settings.gradle
+android/app/capacitor.build.gradle
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml

@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">VoxFlow</string>
+    <string name="title_activity_main">VoxFlow</string>
+    <string name="package_name">com.naimish.voxflow</string>
+    <string name="custom_url_scheme">com.naimish.voxflow</string>
     <string name="accessibility_service_label">VoxFlow Auto-Type Bridge</string>
-    <string name="accessibility_service_description">Detects active text inputs across Android apps and automatically types your polished VoxFlow voice dictation.</string>
-    <string name="overlay_channel_name">VoxFlow Floating Overlay</string>
+    <string name="accessibility_service_description">Detects active text inputs across Android apps and automatically injects your polished VoxFlow voice dictation.</string>
+    <string name="overlay_channel_name">VoxFlow Floating Pill</string>
     <string name="overlay_notif_title">VoxFlow Floating Pill Active</string>
-    <string name="overlay_notif_text">Tap the floating Flow Pill over any app to dictate and auto-type.</string>
+    <string name="overlay_notif_text">Tap or hold the floating Flow Pill over any app to dictate and auto-type.</string>
 </resources>

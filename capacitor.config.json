@@ -1,0 +1,13 @@
+{
+  "appId": "com.naimish.voxflow",
+  "appName": "VoxFlow",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  }
+}

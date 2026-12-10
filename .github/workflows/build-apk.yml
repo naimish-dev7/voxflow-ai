@@ -1,0 +1,95 @@
+name: Build VoxFlow Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build VoxFlow-debug.apk
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configure Gradle Maven mirror for rate-limit resilience
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+                  }
+              }
+              repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+              }
+          }
+          EOF
+
+      - name: Install Capacitor dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare webDir and sync Capacitor Android
+        run: |
+          npm run prepare:www
+          npx cap sync android
+
+      - name: Compile Debug APK with Gradle
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Package VoxFlow-debug.apk
+        run: |
+          APK_PATH=$(find android/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+          test -f "$APK_PATH"
+          cp "$APK_PATH" VoxFlow-debug.apk
+          ls -lh VoxFlow-debug.apk
+
+      - name: Upload VoxFlow-debug.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxFlow-debug.apk
+          path: VoxFlow-debug.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release with VoxFlow-debug.apk
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.4.2-android
+          name: VoxFlow Android v1.4.2
+          make_latest: true
+          draft: false
+          prerelease: false
+          body: |
+            Automated Capacitor Android APK build from `${{ github.sha }}`.
+
+            ### Included Native Android Capabilities
+            - `FloatingPillService.kt`: System-wide draggable `[Cancel] [Waveform] [Confirm]` floating overlay (`SYSTEM_ALERT_WINDOW` + `WindowManager`) bridged to `window.VoxFlowNative`.
+            - `VoxFlowAccessibilityService.kt`: Cross-app auto-type injection directly into the focused input field with automatic clipboard fallback.
+          files: |
+            VoxFlow-debug.apk

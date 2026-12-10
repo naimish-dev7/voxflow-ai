@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="colorPrimary">#034F46</color>
+    <color name="colorPrimaryDark">#023E37</color>
+    <color name="colorAccent">#7D6CE0</color>
     <color name="voxflow_bg">#FAF8F5</color>
-    <color name="voxflow_teal">#034F46</color>
-    <color name="voxflow_lilac">#E4D7FF</color>
-    <color name="voxflow_obsidian">#141418</color>
 </resources>
