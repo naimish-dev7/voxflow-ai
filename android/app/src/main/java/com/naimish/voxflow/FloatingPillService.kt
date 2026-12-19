@@ -54,10 +54,22 @@ class FloatingPillService : Service() {
         private const val NOTIFICATION_ID = 4091
         private const val ACTION_REFRESH_CONFIG = "com.naimish.voxflow.ACTION_REFRESH_CONFIG"
         private const val ACTION_HIDE_OVERLAY = "com.naimish.voxflow.ACTION_HIDE_OVERLAY"
+        private const val ACTION_TOGGLE_BANK_MODE = "com.naimish.voxflow.ACTION_TOGGLE_BANK_MODE"
 
         @Volatile
         var isRunning: Boolean = false
             private set
+
+        @Volatile
+        private var activeInstance: FloatingPillService? = null
+
+        fun pauseForBanking() {
+            activeInstance?.applyBankModeState(paused = true)
+        }
+
+        fun resumeFromBanking() {
+            activeInstance?.applyBankModeState(paused = false)
+        }
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -157,6 +169,8 @@ class FloatingPillService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        activeInstance = this
+        BankShield.load(this)
         VoxFlowConfig.setOverlayActive(this, true)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         config = VoxFlowConfig.load(this)
@@ -194,10 +208,12 @@ class FloatingPillService : Service() {
         }
         isSearchFocused = VoxFlowAccessibilityService.isFocusedSearchField
 
-        buildEdgePillView()
-        buildDockView()
-        applyThemeAndConfig()
-        scheduleIdleShrink()
+        if (!BankShield.isPaused) {
+            buildEdgePillView()
+            buildDockView()
+            applyThemeAndConfig()
+            scheduleIdleShrink()
+        }
 
         VoxFlowBridgeEvents.emitBridgeEvent(
             capEvent = "overlayStart",
@@ -213,9 +229,14 @@ class FloatingPillService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            ACTION_TOGGLE_BANK_MODE -> {
+                BankShield.toggle(this)
+            }
             else -> {
                 config = VoxFlowConfig.load(this)
-                applyThemeAndConfig()
+                if (!BankShield.isPaused && edgePillRoot != null) {
+                    applyThemeAndConfig()
+                }
             }
         }
         return START_STICKY
@@ -223,6 +244,7 @@ class FloatingPillService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        if (activeInstance === this) activeInstance = null
         VoxFlowConfig.setOverlayActive(this, false)
         VoxFlowAccessibilityService.onSearchFieldChanged = null
         mainHandler.removeCallbacksAndMessages(null)
@@ -286,18 +308,60 @@ class FloatingPillService : Service() {
             Intent(this, FloatingPillService::class.java).setAction(ACTION_HIDE_OVERLAY),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val bankIntent = PendingIntent.getService(
+            this,
+            103,
+            Intent(this, FloatingPillService::class.java).setAction(ACTION_TOGGLE_BANK_MODE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val paused = BankShield.isPaused
+        val bankActionLabel = if (paused) "RESUME VOXFLOW" else "PAUSE FOR BANKING"
+        val title = if (paused) "VoxFlow Paused (Bank-Safe)" else getString(R.string.overlay_notif_title)
+        val body = if (paused) {
+            "Overlay, mic & accessibility paused for banking/UPI."
+        } else {
+            getString(R.string.overlay_notif_text)
+        }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic_pill)
-            .setContentTitle(getString(R.string.overlay_notif_title))
-            .setContentText(getString(R.string.overlay_notif_text))
+            .setContentTitle(title)
+            .setContentText(body)
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openIntent)
-            .addAction(0, "Open App", openIntent)
+            .addAction(0, bankActionLabel, bankIntent)
             .addAction(0, "Hide Pill", hideIntent)
             .build()
+    }
+
+    private fun refreshNotification() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm?.notify(NOTIFICATION_ID, buildNotification())
+    }
+
+    private fun applyBankModeState(paused: Boolean) {
+        mainHandler.post {
+            if (paused) {
+                isHoldingPushToTalk = false
+                state = OverlayState.IDLE
+                mainHandler.removeCallbacks(timerTickerRunnable)
+                mainHandler.removeCallbacks(waveformRunnable)
+                cancelIdleShrink()
+                speechHelper?.cancel()
+                startForegroundCompat(useMicrophone = false)
+                removeViewsSafely()
+            } else {
+                if (edgePillRoot == null && Settings.canDrawOverlays(this)) {
+                    buildEdgePillView()
+                    buildDockView()
+                    applyThemeAndConfig()
+                    scheduleIdleShrink()
+                }
+            }
+            refreshNotification()
+        }
     }
 
     private fun buildEdgePillView() {

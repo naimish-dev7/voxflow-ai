@@ -77,6 +77,14 @@ class VoxFlowAccessibilityService : AccessibilityService() {
             }
 
             val service = instance
+            if (BankShield.isPaused) {
+                val copied = copyToClipboard(context, clean)
+                return InjectionResult(
+                    ok = copied,
+                    method = if (copied) "clipboard" else "none",
+                    error = "Paused for banking — copied to clipboard"
+                )
+            }
             if (service == null) {
                 val copied = copyToClipboard(context, clean)
                 return InjectionResult(
@@ -106,6 +114,7 @@ class VoxFlowAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        BankShield.load(this)
         VoxFlowBridgeEvents.notifyPermissionSnapshot(this)
     }
 
@@ -129,7 +138,11 @@ class VoxFlowAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isNotEmpty() && pkg != packageName) {
             activePackageName = pkg
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                BankShield.onForegroundPackageChanged(this, pkg)
+            }
         }
+        if (BankShield.isPaused) return
 
         val source = event.source
         if (source != null) {

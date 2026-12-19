@@ -82,8 +82,8 @@ jobs:
       - name: Publish GitHub Release with VoxFlow-debug.apk
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.2-android
-          name: VoxFlow Android v1.4.2
+          tag_name: v1.4.3-android
+          name: VoxFlow Android v1.4.3 (Banking-Safe)
           make_latest: true
           draft: false
           prerelease: false
@@ -91,7 +91,8 @@ jobs:
             Automated Capacitor Android APK build from `${{ github.sha }}`.
 
             ### Included Native Android Capabilities
-            - `FloatingPillService.kt`: System-wide draggable `[Cancel] [Waveform] [Confirm]` floating overlay (`SYSTEM_ALERT_WINDOW` + `WindowManager`) bridged to `window.VoxFlowNative`.
-            - `VoxFlowAccessibilityService.kt`: Cross-app auto-type injection directly into the focused input field with automatic clipboard fallback.
+            - `FloatingPillService.kt`: System-wide draggable floating overlay with 1-tap `PAUSE FOR BANKING` notification action.
+            - `BankModeTileService.kt`: Quick Settings tile to immediately remove overlay, halt mic/audio, and pause Accessibility for banking/UPI apps.
+            - `VoxFlowAccessibilityService.kt`: Minimal footprint (`canRetrieveWindowContent="false"`, no `typeAllMask`) + auto-hide for GPay, PhonePe, Paytm, and YONO SBI.
           files: |
             VoxFlow-debug.apk
